@@ -1,14 +1,17 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useLanguage } from "./Language";
 import { useScrollReveal } from "./useScrollReveal";
+import { toggleSavedGuide, useSavedGuides } from "./useSavedGuides";
 import {
   LibraryBig,
   PhoneCall,
   FileText,
   Search,
+  Bookmark,
+  X,
 } from "lucide-react";
 import GuideToolkit from "./GuideToolkit";
 import { SafetyDiagram } from "./SafetyVisual";
@@ -32,7 +35,7 @@ function useAwarenessLanguage(requestedLanguage) {
   return { lang, selected, t: (...copy) => awarenessText(lang, ...copy) };
 }
 
-function AwarenessLanguageLinks({ slug, group, lang, t }) {
+function AwarenessLanguageLinks({ slug, group, lang, saved, t }) {
   const label = t("Guide language", "मार्गदर्शिका की भाषा", "ਗਾਈਡ ਦੀ ਭਾਸ਼ਾ");
   return (
     <nav className="awareness-languages" aria-label={label}>
@@ -41,7 +44,7 @@ function AwarenessLanguageLinks({ slug, group, lang, t }) {
         {Object.entries(awarenessLanguages).map(([id, name]) => (
           <li key={id}>
             <Link
-              href={awarenessPath({ slug, group, lang: id })}
+              href={awarenessPath({ slug, group, lang: id, saved })}
               lang={id}
               hrefLang={id}
               scroll={false}
@@ -67,13 +70,17 @@ function Category({ slug, t }) {
   );
 }
 
-export function Awareness({ selectedGroup, requestedLanguage }) {
+export function Awareness({ selectedGroup, requestedLanguage, savedOnly }) {
   const { lang, selected, t } = useAwarenessLanguage(requestedLanguage);
   const [query, setQuery] = useState("");
-  const reveal = useScrollReveal(`${selectedGroup}:${lang}:${query}`);
+  const savedGuides = useSavedGuides();
+  const ready = !savedOnly || savedGuides !== null;
+  const search = useRef(null);
+  const reveal = useScrollReveal(`${selectedGroup}:${lang}:${query}:${savedOnly}:${savedGuides?.join(",")}`);
   const group = Object.hasOwn(groups, selectedGroup) ? selectedGroup : "all";
   const terms = query.trim().normalize("NFKC").toLowerCase().split(/\s+/).filter(Boolean);
   const visible = orderedTopics.filter((slug) => {
+    if (savedOnly && !savedGuides?.includes(slug)) return false;
     if (group !== "all" && group !== guideGroups[slug]) return false;
     if (!terms.length) return true;
     const category = groups[guideGroups[slug]].slice(1);
@@ -81,6 +88,10 @@ export function Awareness({ selectedGroup, requestedLanguage }) {
       .join(" ").normalize("NFKC").toLowerCase();
     return terms.every((term) => text.includes(term));
   });
+  function clearSearch() {
+    setQuery("");
+    search.current?.focus();
+  }
   return (
     <main className="container awareness-page" lang={lang} ref={reveal}>
       <header className="library-hero">
@@ -104,45 +115,65 @@ export function Awareness({ selectedGroup, requestedLanguage }) {
           fetchPriority="high"
         />
       </header>
-      <AwarenessLanguageLinks group={group} lang={lang} t={t} />
-      <section className="awareness-first-steps" data-scroll-reveal>
-        <h2>{t("If you think it’s a scam", "अगर आपको ठगी का शक है", "ਜੇ ਤੁਹਾਨੂੰ ਠੱਗੀ ਦਾ ਸ਼ੱਕ ਹੈ", "প্রতারণা মনে হলে", "மோசடியாகத் தோன்றினால்")}</h2>
-        <SafetyDiagram t={t} />
-      </section>
-      <div className="awareness-search">
-        <label>
-          {t("Find a safety topic", "सुरक्षा विषय खोजें", "ਸੁਰੱਖਿਆ ਵਿਸ਼ਾ ਲੱਭੋ")}{" "}
-          <span className="guide-search-field">
-            <Search size={19} aria-hidden="true" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </span>
+      <AwarenessLanguageLinks group={group} lang={lang} saved={savedOnly} t={t} />
+      <div className="awareness-search" role="search">
+        <label htmlFor="guide-search">
+          {t("Find a safety topic", "सुरक्षा विषय खोजें", "ਸੁਰੱਖਿਆ ਵਿਸ਼ਾ ਲੱਭੋ")}
         </label>
+        <div className="guide-search-field">
+          <Search size={19} aria-hidden="true" />
+          <input
+            id="guide-search"
+            ref={search}
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && query && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                clearSearch();
+              }
+            }}
+          />
+          {query && (
+            <button type="button" onClick={clearSearch} aria-label={t("Clear search", "खोज साफ़ करें", "ਖੋਜ ਸਾਫ਼ ਕਰੋ")}>
+              <X size={18} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <div className="library-filters">
+          {["all", ...Object.keys(groups)].map((id) => (
+            <Link
+              key={id}
+              data-topic={id}
+              href={awarenessPath({ group: id, lang: selected, saved: savedOnly })}
+              scroll={false}
+              aria-current={group === id ? "true" : undefined}
+            >
+              {id === "all"
+                ? t("All topics", "सभी विषय", "ਸਾਰੇ ਵਿਸ਼ੇ")
+                : t(...groups[id].slice(1))}
+            </Link>
+          ))}
+          <nav className="library-views" aria-label={t("Guide collection", "मार्गदर्शिका संग्रह", "ਗਾਈਡ ਸੰਗ੍ਰਹਿ")}>
+            <Link href={awarenessPath({ group, lang: selected })} scroll={false} aria-current={!savedOnly ? "true" : undefined}>
+              {t("All guides", "सभी मार्गदर्शिकाएँ", "ਸਾਰੀਆਂ ਗਾਈਡਾਂ")}
+            </Link>
+            <Link href={awarenessPath({ group, lang: selected, saved: true })} scroll={false} aria-current={savedOnly ? "true" : undefined}>
+              <Bookmark size={17} aria-hidden="true" />
+              {t("Saved guides", "सहेजी गई मार्गदर्शिकाएँ", "ਸੰਭਾਲੀਆਂ ਗਾਈਡਾਂ")}
+            </Link>
+          </nav>
+        </div>
       </div>
-      <div className="library-filters">
-        {["all", ...Object.keys(groups)].map((id) => (
-          <Link
-            key={id}
-            data-topic={id}
-            href={awarenessPath({ group: id, lang: selected })}
-            scroll={false}
-            aria-current={group === id ? "true" : undefined}
-          >
-            {id === "all"
-              ? t("All topics", "सभी विषय", "ਸਾਰੇ ਵਿਸ਼ੇ")
-              : t(...groups[id].slice(1))}
-          </Link>
-        ))}
-      </div>
-      <p className="guide-count" role="status">
-        {visible.length
+      <p className="guide-count" role="status" aria-busy={!ready}>
+        {ready && (visible.length
           ? lang === "en"
             ? `${visible.length} ${visible.length === 1 ? "guide" : "guides"}`
             : `${new Intl.NumberFormat(lang).format(visible.length)} ${t("Guides", "मार्गदर्शिकाएँ", "ਗਾਈਡਾਂ")}`
-          : t("No matching topics.", "कोई विषय नहीं मिला।", "ਕੋਈ ਵਿਸ਼ਾ ਨਹੀਂ ਮਿਲਿਆ।")}
+          : savedOnly && savedGuides.length === 0
+            ? t("Open a guide and select Save guide to find it here.", "कोई मार्गदर्शिका खोलें और उसे यहाँ पाने के लिए सहेजें।", "ਕੋਈ ਗਾਈਡ ਖੋਲ੍ਹੋ ਅਤੇ ਇੱਥੇ ਲੱਭਣ ਲਈ ਉਸਨੂੰ ਸੰਭਾਲੋ।")
+            : t("No matching topics.", "कोई विषय नहीं मिला।", "ਕੋਈ ਵਿਸ਼ਾ ਨਹੀਂ ਮਿਲਿਆ।"))}
       </p>
       <div className="resource-grid">
         {visible.map((slug) => {
@@ -163,11 +194,15 @@ export function Awareness({ selectedGroup, requestedLanguage }) {
           );
         })}
       </div>
-      {!visible.length && (
+      {ready && !visible.length && (
         <Link href={awarenessPath({ lang: selected })} scroll={false} className="btn secondary" onClick={() => setQuery("")}>
           {t("Show all guides", "सभी मार्गदर्शिकाएँ दिखाएँ", "ਸਾਰੀਆਂ ਗਾਈਡਾਂ ਦਿਖਾਓ")}
         </Link>
       )}
+      <section className="awareness-first-steps" data-scroll-reveal>
+        <h2>{t("If you think it’s a scam", "अगर आपको ठगी का शक है", "ਜੇ ਤੁਹਾਨੂੰ ਠੱਗੀ ਦਾ ਸ਼ੱਕ ਹੈ", "প্রতারণা মনে হলে", "மோசடியாகத் தோன்றினால்")}</h2>
+        <SafetyDiagram t={t} />
+      </section>
       <Official translate={t} />
     </main>
   );
@@ -179,11 +214,19 @@ export function AwarenessGuide({ slug, notes, requestedLanguage }) {
   const group = guideGroups[slug];
   const source = guideSources[slug];
   const cover = source && guideCovers[group];
+  const savedGuides = useSavedGuides();
+  const saved = savedGuides?.includes(slug) ?? false;
   return (
     <main className="container awareness-page awareness-guide" lang={lang} ref={reveal}>
-      <Link className="guide-back" href={awarenessPath({ lang: selected })}>
-        <LibraryBig size={17} />{t("All safety topics", "सभी सुरक्षा विषय", "ਸਾਰੇ ਸੁਰੱਖਿਆ ਵਿਸ਼ੇ")}
-      </Link>
+      <div className="guide-actions">
+        <Link className="guide-back" href={awarenessPath({ lang: selected })}>
+          <LibraryBig size={17} aria-hidden="true" />{t("All safety topics", "सभी सुरक्षा विषय", "ਸਾਰੇ ਸੁਰੱਖਿਆ ਵਿਸ਼ੇ")}
+        </Link>
+        <button type="button" className="guide-save" aria-pressed={saved} onClick={() => toggleSavedGuide(slug)}>
+          <Bookmark size={18} aria-hidden="true" />
+          {t("Save guide", "मार्गदर्शिका सहेजें", "ਗਾਈਡ ਸੰਭਾਲੋ")}
+        </button>
+      </div>
       <header className={cover ? "guide-heading guide-heading-illustrated" : "guide-heading"} data-topic={group}>
         <div>
           <Category slug={slug} t={t} />

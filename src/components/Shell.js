@@ -3,7 +3,7 @@ import { portalLanguages } from "../config/languages";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
-import { ChevronDown, Globe, Menu, ShieldCheck, X } from "lucide-react";
+import { ChevronDown, CircleUser, Globe, Menu, X } from "lucide-react";
 import { useLanguage } from "./Language";
 export function Header() {
   const { t, lang, setLang } = useLanguage(),
@@ -43,9 +43,11 @@ export function Header() {
   const accountLabel = user
     ? t("Dashboard", "डैशबोर्ड", "ਡੈਸ਼ਬੋਰਡ")
     : t("Sign in", "लॉग इन", "ਲਾਗ ਇਨ");
+  const activeAccount = path === accountHref ? "page" : undefined;
 
   function closeOnEscape(event) {
     if (event.key === "Escape" && menuOpen && menuButton.current?.getClientRects().length) {
+      event.preventDefault();
       setMenuPath(null);
       menuButton.current.focus();
     }
@@ -55,7 +57,7 @@ export function Header() {
     <header className="mast" onKeyDown={closeOnEscape}>
       <div className="container mast-inner">
         <Link className="brand" href="/" onClick={() => setMenuPath(null)}>
-          <span className="brand-mark"><ShieldCheck size={22} aria-hidden="true" /></span> CyberSahay
+          CyberSahay
         </Link>
         <button
           className="mast-toggle"
@@ -84,8 +86,10 @@ export function Header() {
             </Link>
           ))}
           <div className="mast-menu-account">
-            {!user && <Link href="/register" onClick={() => setMenuPath(null)}>{register}</Link>}
-            <Link className="btn small" href={accountHref} onClick={() => setMenuPath(null)}>{accountLabel}</Link>
+            {!user && <Link className="join-nav" href="/register" aria-current={path === "/register" ? "page" : undefined} onClick={() => setMenuPath(null)}>{register}</Link>}
+            <Link className="btn small mast-account" href={accountHref} aria-current={activeAccount} onClick={() => setMenuPath(null)}>
+              <CircleUser size={17} aria-hidden="true" />{accountLabel}
+            </Link>
           </div>
         </nav>
         <div className="mast-actions">
@@ -102,8 +106,10 @@ export function Header() {
             </select>
             <ChevronDown className="lang-chevron" size={14} aria-hidden="true" />
           </label>
-          {!user && <Link className="join-nav" href="/register">{register}</Link>}
-          <Link className="btn small" href={accountHref}>{accountLabel}</Link>
+          {!user && <Link className="join-nav" href="/register" aria-current={path === "/register" ? "page" : undefined}>{register}</Link>}
+          <Link className="btn small mast-account" href={accountHref} aria-current={activeAccount}>
+            <CircleUser size={17} aria-hidden="true" />{accountLabel}
+          </Link>
         </div>
       </div>
     </header>

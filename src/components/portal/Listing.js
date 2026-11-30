@@ -63,7 +63,7 @@ export default function Listing({ overview = false, filter }) {
   }
   return (
     <Workspace section={section}>
-      <header className="portal-head">
+      <header className={overview ? "portal-head dashboard-head" : "portal-head"}>
         <div>
           <h1>
             {w(
@@ -77,7 +77,7 @@ export default function Listing({ overview = false, filter }) {
           {overview && <p>{w("overviewIntro")}</p>}
         </div>
         <Link className="portal-primary" href="/assistant">
-          <Plus size={17} />
+          <Plus size={17} aria-hidden="true" />
           {w("new")}
         </Link>
       </header>
@@ -89,20 +89,6 @@ export default function Listing({ overview = false, filter }) {
       {!data && !resource.error && <p role="status">{w("loading")}</p>}
       {data && (
         <>
-          {overview && latestDraft && (
-            <section className="portal-resume">
-              <div>
-                <h2>{w("resumeDraft")}</h2>
-                <p>{label(latestDraft.category, lang)}</p>
-              </div>
-              <Link
-                className="portal-primary"
-                href={"/assistant?id=" + latestDraft.id}
-              >
-                {w("resume")}
-              </Link>
-            </section>
-          )}
           {overview && (
             <div className="portal-stats">
               {[
@@ -115,76 +101,75 @@ export default function Listing({ overview = false, filter }) {
                   "/complaints?filter=generated",
                 ],
               ].map(([key, title, Icon, href]) => (
-                <Link className="portal-card" key={key} data-stat={key} href={href}>
-                  <Icon size={22} />
-                  <p>{w(title)}</p>
+                <Link key={key} data-stat={key} href={href}>
+                  <span className="portal-stat-icon"><Icon size={20} aria-hidden="true" /></span>
                   <strong>{data.stats[key]}</strong>
+                  <span>{w(title)}</span>
                 </Link>
               ))}
             </div>
           )}
-          <div className="portal-card">
-            <h2>
-              {w(
-                overview
-                  ? "recent"
-                  : filter === "generated"
-                    ? "prepared"
-                    : section,
-              )}
-            </h2>
-            {rows.length ? (
-              <div className="portal-table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      {["ref", "category", "created", "status", "actions"].map(
-                        (k) => (
-                          <th key={k}>{w(k)}</th>
-                        ),
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(overview ? rows.slice(0, 6) : rows).map((c) => (
-                      <tr key={c.id}>
-                        <td>{c.id.slice(-8).toUpperCase()}</td>
-                        <td>{label(c.category, lang)}</td>
-                        <td>
-                          {new Date(c.createdAt).toLocaleDateString(
-                            lang + "-IN",
-                          )}
-                        </td>
-                        <td>
-                          <span className="portal-pill" data-status={c.status}>{w(c.status)}</span>
-                        </td>
-                        <td>
-                          <div className="portal-actions">
-                            <Link href={"/assistant?id=" + c.id}>
-                              {w("resume")}
-                            </Link>
-                            <Link href={"/complaints/" + c.id}>
-                              {w("view")}
-                            </Link>
-                            <button
-                              type="button"
-                              className="portal-danger"
-                              disabled={busy}
-                              aria-label={w("del") + " " + c.id.slice(-8).toUpperCase()}
-                              onClick={() => remove(c)}
-                            >
-                              <Trash2 size={15} aria-hidden="true" />{w("del")}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          {overview && latestDraft && (
+            <section className="portal-resume">
+              <div>
+                <p>{w("resumeDraft")}</p>
+                <h2>{label(latestDraft.category, lang)}</h2>
               </div>
+              <Link className="portal-secondary" href={"/assistant?id=" + latestDraft.id}>
+                {w("resume")}
+              </Link>
+            </section>
+          )}
+          <section className={overview ? "portal-report-panel dashboard-activity" : "portal-report-panel"}>
+            <header className="portal-report-heading">
+              <h2>
+                {w(
+                  overview
+                    ? "recent"
+                    : filter === "generated"
+                      ? "prepared"
+                      : section,
+                )}
+              </h2>
+              {overview && rows.length > 0 && (
+                <Link href="/complaints">{w("complaints")}</Link>
+              )}
+            </header>
+            {rows.length ? (
+              <ul className="portal-report-list" role="list">
+                {(overview ? rows.slice(0, 6) : rows).map((c) => {
+                  const reference = c.id.slice(-8).toUpperCase();
+                  return (
+                    <li key={c.id}>
+                      <div>
+                        <h3>{label(c.category, lang)}</h3>
+                        <dl>
+                          <div><dt>{w("ref")}</dt><dd>{reference}</dd></div>
+                          <div><dt>{w("created")}</dt><dd>{new Date(c.createdAt).toLocaleDateString(lang + "-IN")}</dd></div>
+                        </dl>
+                      </div>
+                      <span className="portal-pill" data-status={c.status}>{w(c.status)}</span>
+                      <div className="portal-actions">
+                        <Link className="portal-secondary" href={"/assistant?id=" + c.id}>{w("resume")}</Link>
+                        <Link className="portal-secondary" href={"/complaints/" + c.id}>{w("view")}</Link>
+                        <button
+                          type="button"
+                          className="portal-danger"
+                          disabled={busy}
+                          aria-label={w("del") + " " + reference}
+                          title={w("del") + " " + reference}
+                          onClick={() => remove(c)}
+                        >
+                          <Trash2 size={16} aria-hidden="true" />{!overview && w("del")}
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
             ) : (
               <div className="portal-empty">
-                <FolderOpen />
+                <FolderOpen aria-hidden="true" />
                 <p>{w("empty")}</p>
               </div>
             )}
@@ -197,12 +182,7 @@ export default function Listing({ overview = false, filter }) {
                 {w(busy ? "loading" : "more")}
               </button>
             )}
-            {overview && rows.length > 6 && (
-              <Link className="portal-link" href="/complaints">
-                {w("complaints")}
-              </Link>
-            )}
-          </div>
+          </section>
         </>
       )}
     </Workspace>

@@ -36,13 +36,31 @@ try {
         const workspace = page.locator(".conversation-workspace");
         const reply = page.locator("textarea");
         assert.ok((await workspace.boundingBox()).width >= width - 1);
-        assert.ok((await reply.boundingBox()).height >= 128);
+        const emptyReplyHeight = (await reply.boundingBox()).height;
+        assert.equal(await reply.getAttribute("rows"), "1");
+        assert.ok(emptyReplyHeight <= 80);
+        const input = await reply.boundingBox();
+        const send = await page.getByRole("button", { name: "Send" }).boundingBox();
+        assert.ok(send.x >= input.x + input.width && send.y < input.y + input.height);
+        const counter = page.locator("#chat-length");
+        assert.ok(await counter.evaluate((element) => element.classList.contains("sr-only")));
         await page.getByRole("button", { name: "A suspicious message" }).click();
         assert.match(await reply.inputValue(), /suspicious message/);
+        assert.ok(await counter.evaluate((element) => !element.classList.contains("sr-only")));
         await reply.press("Shift+Enter");
         assert.ok((await reply.inputValue()).includes("\n"));
+        await reply.fill("First line\nSecond line\nThird line\nFourth line");
+        assert.ok((await reply.boundingBox()).height > emptyReplyHeight);
         await reply.fill("");
-        assert.equal(await page.locator(".portal-log").evaluate((el) => getComputedStyle(el).overflowY), "visible");
+        assert.equal((await reply.boundingBox()).height, emptyReplyHeight);
+        const scrollPane = page.locator(width >= 1120 ? ".conversation-feed" : ".conversation-message-area");
+        assert.equal(await scrollPane.evaluate((el) => getComputedStyle(el).overflowY), "auto");
+        if (width >= 1120) {
+          const starterPanel = await page.locator(".chat-quick-start").boundingBox();
+          const composer = await page.locator(".portal-compose").boundingBox();
+          assert.ok(starterPanel.x >= composer.x + composer.width);
+        }
+        assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
 
         const historyToggle = page.getByRole("button", { name: "Chat history", exact: true });
         const history = page.getByRole("dialog", { name: "Chat history" });
@@ -62,15 +80,16 @@ try {
         await page.keyboard.press("Escape");
         await details.waitFor({ state: "hidden" });
         assert.equal(await page.locator(".mast").isVisible(), true);
-        assert.equal(await page.locator(".foot").isVisible(), true);
+        assert.equal(await page.locator(".foot").isVisible(), false);
         assert.notEqual(
           await workspace.evaluate((el) => getComputedStyle(el).backgroundColor),
-          await page.locator(".conversation-header").evaluate((el) => getComputedStyle(el).backgroundColor),
+          await page.locator(".conversation-controls").evaluate((el) => getComputedStyle(el).backgroundColor),
         );
       }
       if (path === "/") {
         const artwork = page.locator(".hero-art");
         assert.equal(await artwork.evaluate((el) => getComputedStyle(el).animationName), "enter-art");
+        assert.equal(await page.locator(".home-starters").getByRole("link", { name: "A suspicious message" }).getAttribute("href"), "/assistant?starter=message");
         await page.emulateMedia({ reducedMotion: "reduce" });
         const measureHero = () => page.locator(".hero").evaluate(async (hero) => {
           await document.fonts.ready;

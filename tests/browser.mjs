@@ -103,7 +103,7 @@ try {
         .waitFor();
       await page.locator(".portal-stats a[href*=generated]").click();
       await page.waitForURL("**/complaints?filter=generated");
-      await page.locator("tbody").getByText("Document generated").waitFor();
+      await page.locator(".portal-report-list").getByText("Document generated").waitFor();
       await page.getByRole("link", { name: "Profile", exact: true }).click();
       await page.getByLabel("Full name").fill("Updated browser test");
       await page.getByRole("button", { name: "Save changes" }).click();

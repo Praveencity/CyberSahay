@@ -63,77 +63,82 @@ export function Auth({ register = false }) {
   }
   return (
     <main className="portal-auth">
-      <section className="portal-card">
-        <LockKeyhole className="portal-glyph" />
-        <h1>{w(register ? "join" : "welcome")}</h1>
-        <p>{w("authIntro")}</p>
-        <form onSubmit={submit}>
-          {!register && (
-            <label className="portal-field">
-              {w("signInAs")}
-              <select value={adminLogin ? "admin" : "user"} disabled={busy}
-                onChange={(event) => {
-                  setAdminLogin(event.target.value === "admin");
-                  setError("");
-                }}>
-                <option value="user">{w("userLogin")}</option>
-                <option value="admin">{w("adminRole")}</option>
-              </select>
-            </label>
-          )}
-          {register && (
+      <div className="portal-auth-layout">
+        <section className="portal-card">
+          <span className="portal-auth-icon"><LockKeyhole size={23} aria-hidden="true" /></span>
+          <h1>{w(register ? "join" : "welcome")}</h1>
+          <p>{w("authIntro")}</p>
+          <form onSubmit={submit}>
+            {!register && (
+              <label className="portal-field">
+                {w("signInAs")}
+                <select value={adminLogin ? "admin" : "user"} disabled={busy}
+                  onChange={(event) => {
+                    setAdminLogin(event.target.value === "admin");
+                    setError("");
+                  }}>
+                  <option value="user">{w("userLogin")}</option>
+                  <option value="admin">{w("adminRole")}</option>
+                </select>
+              </label>
+            )}
+            {register && (
+              <Field
+                label={w("name")}
+                name="name"
+                autoComplete="name"
+                maxLength={100}
+                required
+              />
+            )}
             <Field
-              label={w("name")}
-              name="name"
-              autoComplete="name"
-              maxLength={100}
+              label={w("email")}
+              name="email"
+              type="email"
+              autoComplete="email"
               required
+              maxLength={254}
             />
-          )}
-          <Field
-            label={w("email")}
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            maxLength={254}
-          />
-          <Field
-            label={w("password")}
-            name="password"
-            type="password"
-            autoComplete={register ? "new-password" : "current-password"}
-            aria-describedby={register ? "password-hint" : undefined}
-            required
-            minLength={register ? 12 : 1}
-            maxLength={256}
-          />
-          {register && <small id="password-hint">{w("passHint")}</small>}
-          {register && (
             <Field
-              label={w("confirm")}
-              name="confirm"
+              label={w("password")}
+              name="password"
               type="password"
-              autoComplete="new-password"
+              autoComplete={register ? "new-password" : "current-password"}
+              aria-describedby={register ? "password-hint" : undefined}
               required
+              minLength={register ? 12 : 1}
+              maxLength={256}
             />
-          )}
-          <Notice error={error} />
-          <button className="portal-primary" disabled={busy}>
-            {w(busy ? "loading" : register ? "register" : "login")}
-          </button>
-        </form>
-        <Link
-          className="portal-link"
-          href={
-            (register ? "/login" : "/register") +
-            "?next=" +
-            encodeURIComponent(next)
-          }
-        >
-          {w(register ? "login" : "register")}
-        </Link>
-      </section>
+            {register && <small id="password-hint">{w("passHint")}</small>}
+            {register && (
+              <Field
+                label={w("confirm")}
+                name="confirm"
+                type="password"
+                autoComplete="new-password"
+                required
+              />
+            )}
+            <Notice error={error} />
+            <button className="portal-primary" disabled={busy}>
+              {w(busy ? "loading" : register ? "register" : "login")}
+            </button>
+          </form>
+          <div className="portal-auth-links">
+            <Link
+              className="portal-link"
+              href={
+                (register ? "/login" : "/register") +
+                "?next=" +
+                encodeURIComponent(next)
+              }
+            >
+              {w(register ? "login" : "register")}
+            </Link>
+            <Link className="portal-link" href="/privacy">{w("privacyLink")}</Link>
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

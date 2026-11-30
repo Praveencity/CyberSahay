@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { BookOpen, FileText, Globe, History, MessageSquareText, PhoneCall } from "lucide-react";
+import { BookOpen, ClipboardCheck, Download, FileText, History, MessageSquareText, PhoneCall } from "lucide-react";
 import { groups } from "@/components/guideGroups";
 import { useLanguage } from "@/components/Language";
 import { useScrollReveal } from "@/components/useScrollReveal";
@@ -12,6 +12,17 @@ import { guideCopy } from "@/config/awareness-language";
 import { guideGroups } from "@/config/awareness";
 
 const featuredGuides = ["qr-refund", "impersonation", "account-recovery"];
+const complaintSteps = [
+  [MessageSquareText, "describeStep"],
+  [ClipboardCheck, "reviewStep"],
+  [Download, "downloadStep"],
+];
+const topicDescriptions = {
+  money: ["UPI, refunds and investment scams", "यूपीआई, रिफंड और निवेश की ठगी", "ਯੂਪੀਆਈ, ਰਿਫੰਡ ਅਤੇ ਨਿਵੇਸ਼ ਦੀ ਠੱਗੀ"],
+  messages: ["Suspicious links, calls and impersonation", "संदिग्ध लिंक, कॉल और नकली पहचान", "ਸ਼ੱਕੀ ਲਿੰਕ, ਕਾਲਾਂ ਅਤੇ ਜਾਅਲੀ ਪਛਾਣ"],
+  accounts: ["Hacked accounts and recovery", "हैक हुए खाते और उनकी रिकवरी", "ਹੈਕ ਹੋਏ ਖਾਤੇ ਅਤੇ ਉਨ੍ਹਾਂ ਦੀ ਰਿਕਵਰੀ"],
+  reporting: ["Save evidence and prepare a report", "साक्ष्य सहेजें और रिपोर्ट तैयार करें", "ਸਬੂਤ ਸੰਭਾਲੋ ਅਤੇ ਰਿਪੋਰਟ ਤਿਆਰ ਕਰੋ"],
+};
 
 export default function Home() {
   const { t, lang } = useLanguage();
@@ -22,7 +33,6 @@ export default function Home() {
     <main className="home" ref={reveal}>
       <section className="urgent" aria-labelledby="urgent-title">
         <div className="container urgent-inner">
-          <PhoneCall size={19} aria-hidden="true" />
           <div className="urgent-copy">
             <strong id="urgent-title">
               {t("Lost money to online fraud?", "ऑनलाइन ठगी में पैसे खोए?", "ਆਨਲਾਈਨ ਠੱਗੀ ਵਿੱਚ ਪੈਸੇ ਗੁਆਏ?")}
@@ -32,7 +42,10 @@ export default function Home() {
             </span>
           </div>
           <div className="urgent-links">
-            <a className="call" href="tel:1930">{t("Call", "कॉल करें", "ਕਾਲ ਕਰੋ")} 1930</a>
+            <a className="call" href="tel:1930">
+              <PhoneCall size={15} aria-hidden="true" />
+              {t("Call", "कॉल करें", "ਕਾਲ ਕਰੋ")} 1930
+            </a>
             <a href="https://cybercrime.gov.in">
               {t("Official reporting portal", "आधिकारिक रिपोर्टिंग पोर्टल", "ਅਧਿਕਾਰਤ ਰਿਪੋਰਟਿੰਗ ਪੋਰਟਲ")}
             </a>
@@ -67,7 +80,11 @@ export default function Home() {
                 {t("Resume a draft", "सहेजा मसौदा खोलें", "ਸੰਭਾਲਿਆ ਖਰੜਾ ਖੋਲ੍ਹੋ")}
               </Link>
             </div>
-            <p className="hero-languages"><Globe size={16} aria-hidden="true" /> English <span>·</span> हिन्दी <span>·</span> Hinglish <span>·</span> ਪੰਜਾਬੀ</p>
+            <ol className="hero-steps" role="list" aria-label={w("draftFlow")}>
+              {complaintSteps.map(([Icon, key]) => (
+                <li key={key}><Icon size={17} aria-hidden="true" />{w(key)}</li>
+              ))}
+            </ol>
           </div>
           <div className="hero-art">
             <Image src="/complaint-illustration.webp" alt="" width={1280} height={960} sizes="(max-width: 720px) 100vw, (max-width: 1200px) 45vw, 520px" fetchPriority="high" loading="eager" />
@@ -83,9 +100,12 @@ export default function Home() {
           </div>
           <div className="home-topic-grid">
             {Object.entries(groups).map(([id, [Icon, ...label]]) => (
-              <Link key={id} data-topic={id} href={`/awareness?group=${id}`}>
+              <Link key={id} data-topic={id} href={`/awareness?group=${id}`} aria-labelledby={`topic-title-${id}`} aria-describedby={`topic-description-${id}`}>
                 <span className="topic-icon"><Icon aria-hidden="true" size={21} strokeWidth={1.7} /></span>
-                <span>{t(...label)}</span>
+                <span className="home-topic-copy">
+                  <strong id={`topic-title-${id}`}>{t(...label)}</strong>
+                  <span id={`topic-description-${id}`}>{t(...topicDescriptions[id])}</span>
+                </span>
               </Link>
             ))}
           </div>

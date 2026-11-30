@@ -48,9 +48,15 @@ export default function GuideToolkit({ group, t }) {
     </section>
     <section className="card guide-checklist" data-scroll-reveal id="action-checklist">
       <div className="section-heading"><h2><ClipboardCheck size={22} />{t("Your action checklist", "आपकी कार्य सूची", "ਤੁਹਾਡੀ ਕਾਰਵਾਈ ਸੂਚੀ")}</h2><span aria-live="polite">{checked.length} / {items.length}</span></div>
+      <div className="checklist-progress" aria-hidden="true">
+        <span style={{ inlineSize: `${checked.length / items.length * 100}%` }} />
+      </div>
       <p>{t("Use this as a personal reminder. These checks stay on this page and are not a report.", "इसे निजी याददिहानी के लिए इस्तेमाल करें। ये चेक इसी पेज पर रहते हैं और रिपोर्ट नहीं हैं।", "ਇਸ ਨੂੰ ਨਿੱਜੀ ਯਾਦਦਿਹਾਨੀ ਵਜੋਂ ਵਰਤੋ। ਇਹ ਚੈੱਕ ਇਸੇ ਪੰਨੇ ਉੱਤੇ ਰਹਿੰਦੇ ਹਨ ਅਤੇ ਰਿਪੋਰਟ ਨਹੀਂ ਹਨ।")}</p>
       {items.map((item, i) => <label key={item[0]} className={checked.includes(i) ? "is-checked" : ""}>
-        <input type="checkbox" checked={checked.includes(i)} onChange={(e) => setChecked(e.target.checked ? [...checked, i] : checked.filter((x) => x !== i))} />
+        <input type="checkbox" checked={checked.includes(i)} onChange={(event) => {
+          const selected = event.target.checked;
+          setChecked((current) => selected ? [...current, i] : current.filter((index) => index !== i));
+        }} />
         <span>{t(...item)}</span>{checked.includes(i) && <Check size={18} aria-hidden="true" />}
       </label>)}
     </section>

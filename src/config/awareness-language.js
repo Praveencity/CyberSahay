@@ -21,6 +21,15 @@ const translatedLabels = {
     "செய்தி, பணம் செலுத்தும் கோரிக்கை அல்லது கணக்குச் சிக்கலைத் தேடுங்கள். எதைச் சரிபார்க்க வேண்டும், எதைச் சேமிக்க வேண்டும் என்பதை ஒவ்வொரு வழிகாட்டியும் விளக்குகிறது.",
   ],
   "Find a safety topic": ["নিরাপত্তার বিষয় খুঁজুন", "பாதுகாப்புத் தலைப்பைத் தேடுங்கள்"],
+  "Clear search": ["খোঁজ মুছুন", "தேடலை அழிக்கவும்"],
+  "Guide collection": ["গাইডের সংগ্রহ", "வழிகாட்டித் தொகுப்பு"],
+  "All guides": ["সব গাইড", "அனைத்து வழிகாட்டிகள்"],
+  "Saved guides": ["সেভ করা গাইড", "சேமித்த வழிகாட்டிகள்"],
+  "Save guide": ["গাইড সেভ করুন", "வழிகாட்டியைச் சேமிக்கவும்"],
+  "Open a guide and select Save guide to find it here.": [
+    "কোনো গাইড খুলে সেভ করুন। পরে এখানে সেটি পাবেন।",
+    "ஒரு வழிகாட்டியைத் திறந்து சேமிக்கவும். பின்னர் அதை இங்கே காணலாம்.",
+  ],
   "All topics": ["সব বিষয়", "அனைத்துத் தலைப்புகள்"],
   "Money & payments": ["টাকা ও পেমেন্ট", "பணம் மற்றும் பரிவர்த்தனை"],
   "Messages & calls": ["বার্তা ও কল", "செய்திகளும் அழைப்புகளும்"],
@@ -122,10 +131,11 @@ export function guideCopy(slug, lang) {
   return guides[slug].filter((_, index) => index % 3 === offset);
 }
 
-export function awarenessPath({ slug, group, lang } = {}) {
+export function awarenessPath({ slug, group, lang, saved } = {}) {
   const query = new URLSearchParams();
   if (group && group !== "all") query.set("group", group);
   if (lang) query.set("lang", lang);
+  if (saved) query.set("view", "saved");
   const path = slug ? "/awareness/" + slug : "/awareness";
   return query.size ? path + "?" + query : path;
 }
