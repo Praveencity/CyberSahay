@@ -29,6 +29,7 @@ const orderedTopics = [...featuredTopics, ...Object.keys(guides).filter((slug) =
 
 function useAwarenessLanguage(requestedLanguage) {
   const { lang: portalLanguage } = useLanguage();
+  // A supported language in the URL overrides the portal preference.
   const selected = typeof requestedLanguage === "string" && Object.hasOwn(awarenessLanguages, requestedLanguage)
     ? requestedLanguage
     : undefined;
@@ -79,6 +80,7 @@ export function Awareness({ selectedGroup, requestedLanguage, savedOnly, showFee
   const search = useRef(null);
   const reveal = useScrollReveal(`${showFeed}:${selectedGroup}:${lang}:${query}:${savedOnly}:${savedGuides?.join(",")}`);
   const group = Object.hasOwn(groups, selectedGroup) ? selectedGroup : "all";
+  // Normalize query words and translated content before matching them.
   const terms = query.trim().normalize("NFKC").toLowerCase().split(/\s+/).filter(Boolean);
   const visible = orderedTopics.filter((slug) => {
     if (savedOnly && !savedGuides?.includes(slug)) return false;
@@ -222,6 +224,7 @@ export function Awareness({ selectedGroup, requestedLanguage, savedOnly, showFee
 }
 export function AwarenessGuide({ slug, notes, requestedLanguage }) {
   const { t, lang, selected } = useAwarenessLanguage(requestedLanguage);
+  // Article copy comes from configuration. Optional editor notes arrive as props.
   const [title, summary, warning, next] = guideCopy(slug, lang);
   const reveal = useScrollReveal(slug);
   const group = guideGroups[slug];

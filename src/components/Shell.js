@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import { ChevronDown, CircleUser, Globe, Menu, X } from "lucide-react";
 import { useLanguage } from "./Language";
+// Navigation uses the current account to decide which workspace links to display.
 export function Header() {
   const { t, lang, setLang } = useLanguage(),
     path = usePathname();

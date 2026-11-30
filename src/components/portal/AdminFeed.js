@@ -11,6 +11,7 @@ export default function AdminFeed() {
   const [error, setError] = useState("");
   const [published, setPublished] = useState(false);
 
+  // Admin posts are standalone feed entries with a category and message.
   async function publish(event) {
     event.preventDefault();
     if (busy) return;

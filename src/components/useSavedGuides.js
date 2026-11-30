@@ -24,6 +24,7 @@ function subscribe(update) {
   function sync(event) {
     if (event.key === storageKey || event.key === null) update();
   }
+  // The custom event updates this tab. The storage event updates other tabs.
   window.addEventListener(storageKey, update);
   window.addEventListener("storage", sync);
   return () => {

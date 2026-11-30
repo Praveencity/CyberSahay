@@ -5,6 +5,7 @@ import Image from "next/image";
 import { X } from "lucide-react";
 import { clipboardImage } from "../../config/evidence";
 
+// Let text paste normally and handle pasted images as pending attachments.
 export function handleImagePaste(event, select, setError) {
   const pasted = clipboardImage(event.clipboardData);
   if (!pasted) return;

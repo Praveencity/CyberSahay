@@ -472,10 +472,10 @@ function SubmissionGuide({ c, files, t }) {
 
 export default function Review({ id, preview = false }) {
   const router = useRouter();
-  const url = "/api/complaints/" + encodeURIComponent(id),
-    { lang, t, w } = useText(),
-    resource = useResource(url),
-    c = resource.data?.complaint;
+  const url = "/api/complaints/" + encodeURIComponent(id);
+  const { lang, t, w } = useText();
+  const resource = useResource(url);
+  const c = resource.data?.complaint;
   const [edit, setEdit] = useState(false),
     [answers, setAnswers] = useState({}),
     [category, setCategory] = useState("other"),
@@ -499,6 +499,7 @@ export default function Review({ id, preview = false }) {
     setBusy(true);
     setError("");
     try {
+      // Submit fields from the active category and the version being edited.
       const filtered = Object.fromEntries(
         fields(category).map((k) => [k, answers[k] || ""]),
       );
@@ -567,16 +568,17 @@ export default function Review({ id, preview = false }) {
     setBusy(true);
     setError("");
     try {
-      const r = await fetch(url + "/generate", {
+      // POST generates the PDF and records its status on the draft.
+      const response = await fetch(url + "/generate", {
         method: "POST",
         cache: "no-store",
       });
-      if (!r.ok) throw Error((await r.json()).error || "offline");
-      const href = URL.createObjectURL(await r.blob()),
-        a = document.createElement("a");
-      a.href = href;
-      a.download = "complaint-" + id.slice(-8) + ".pdf";
-      a.click();
+      if (!response.ok) throw Error((await response.json()).error || "offline");
+      const href = URL.createObjectURL(await response.blob());
+      const downloadLink = document.createElement("a");
+      downloadLink.href = href;
+      downloadLink.download = "complaint-" + id.slice(-8) + ".pdf";
+      downloadLink.click();
       setTimeout(() => URL.revokeObjectURL(href), 10000);
       resource.setData(await api(url));
     } catch (e) {

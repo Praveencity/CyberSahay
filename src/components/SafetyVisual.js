@@ -40,6 +40,7 @@ const steps = {
   ],
 };
 
+// Choose response steps for the current guide category or the library overview.
 export function SafetyDiagram({ t, group = "overview" }) {
   return (
     <ol className="safety-diagram" role="list">

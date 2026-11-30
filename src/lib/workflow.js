@@ -7,6 +7,7 @@ import hinglish from "../locales/hi-Latn.js";
 
 const dictionaries = { en, hi, pa, "hi-Latn": hinglish };
 export const categories = Object.keys(schemas);
+// These markers advance the interview while preserving why a fact is missing.
 export const UNKNOWN = "__unknown__";
 export const SKIPPED = "__skipped__";
 export const NOT_APPLICABLE = "__na__";
@@ -54,20 +55,23 @@ export function question(id, lang = "en") {
   );
 }
 export function classify(text) {
-  let best = "other",
-    score = 0;
+  // Score each category by the number of distinct keyword matches.
+  let bestCategory = "other";
+  let bestScore = 0;
   for (const [id, pattern] of Object.entries(patterns)) {
-    const count = new Set(String(text).toLowerCase().match(pattern)).size;
-    if (count > score) {
-      best = id;
-      score = count;
+    const matchCount = new Set(String(text).toLowerCase().match(pattern)).size;
+    if (matchCount > bestScore) {
+      bestCategory = id;
+      bestScore = matchCount;
     }
   }
-  return best;
+  return bestCategory;
 }
+// Ask for the first field that has yet to receive an answer or a marker.
 export function nextField(category, answers = {}) {
   return fields(category).find((id) => !answers[id]?.trim()) ?? null;
 }
+// Progress counts required fields with a known answer.
 export function progress(category, answers = {}) {
   const required = fields(category).filter(isRequired);
   const known = required.filter(

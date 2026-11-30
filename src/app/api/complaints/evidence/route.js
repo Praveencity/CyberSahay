@@ -16,6 +16,7 @@ export const POST = endpoint(async (req) => {
   const file = await uploadedEvidence(form);
   const lang = language(form.get("language") || user.language);
   const reply = await draftReply({ answers: { description }, opening: true, language: lang });
+  // The first attachment and its new draft must be saved together.
   const complaint = await db.$transaction(async (tx) => {
     await checkStorage(tx, user.id, file.size);
     return tx.complaint.create({
@@ -31,7 +32,10 @@ export const POST = endpoint(async (req) => {
         ],
         evidence: { create: file },
       },
-      ...(form.has("fromChat") ? { include: { evidence: { select: evidenceMetadata } } } : { select: { id: true } }),
+      // Chat needs the full draft. The standalone form only needs the new ID.
+      ...(form.has("fromChat")
+        ? { include: { evidence: { select: evidenceMetadata } } }
+        : { select: { id: true } }),
     });
   });
   const { evidence: files, ...draft } = complaint;

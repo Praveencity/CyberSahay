@@ -45,6 +45,7 @@ export default function Editor() {
     </main>
   );
 }
+// Each topic and language pair has its own text and version.
 function Note({ topic, language }) {
   const { t } = useLanguage(),
     resource = useResource(

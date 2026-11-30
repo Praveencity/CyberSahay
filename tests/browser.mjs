@@ -70,11 +70,13 @@ try {
         .waitFor();
       const previewArea = width < 600
         ? page.getByRole("dialog", { name: "Complaint details" })
-        : page.locator(".conversation-header");
+        : page.locator(".conversation-tools");
       if (width < 600) {
         await page.getByRole("button", { name: "Complaint details" }).click();
       }
-      await previewArea.getByRole("link", { name: "Preview complaint", exact: true }).click();
+      await previewArea.getByRole("button", { name: "Preview complaint", exact: true }).click();
+      const preview = page.getByRole("dialog", { name: "Preview complaint" });
+      await preview.getByRole("link", { name: "Open full review & submit" }).click();
       await page.getByText(description, { exact: true }).first().waitFor();
       await page.getByRole("button", { name: "Edit details" }).click();
       await page

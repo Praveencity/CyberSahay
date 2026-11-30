@@ -29,6 +29,7 @@ export function loginPath() {
     "/login?next=" + encodeURIComponent(location.pathname + location.search)
   );
 }
+// Send JSON or multipart requests and keep HTTP status codes for callers.
 export async function api(url, method = "GET", data) {
   let response;
   const multipart = data instanceof FormData;
@@ -54,10 +55,11 @@ export async function api(url, method = "GET", data) {
   return json;
 }
 export function useResource(url) {
-  const [data, setData] = useState(null),
-    [error, setError] = useState(""),
-    [revision, setRevision] = useState(0);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
+    // Ignore responses from an earlier URL or a screen that has been closed.
     let active = true;
     setData(null);
     setError("");

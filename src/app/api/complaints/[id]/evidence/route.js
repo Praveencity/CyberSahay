@@ -12,8 +12,10 @@ import {
 } from "@/lib/evidence";
 import { endpoint, fail, limit, owner } from "@/lib/security";
 
-export const GET = endpoint(async (_req, ctx) => {
-  const { complaint, files } = await complaintWithEvidence((await owner()).id, (await ctx.params).id, { version: true });
+export const GET = endpoint(async (_request, { params }) => {
+  const { id: userId } = await owner();
+  const { id: complaintId } = await params;
+  const { complaint, files } = await complaintWithEvidence(userId, complaintId, { version: true });
   return { version: complaint.version, files };
 });
 
@@ -25,12 +27,14 @@ export const POST = endpoint(async (req, ctx) => {
   if (form.get("version") !== String(c.version))
     fail(409, "This draft changed. Reload before continuing.");
   const file = await uploadedEvidence(form);
+  // A chat upload can also carry an answer to the current question.
   const answer = form.get("answer");
   let changes;
   if (answer) {
     await limit("chat:" + user.id, 60, 60);
     changes = await chatChanges(c, { text: answer, version: c.version });
   }
+  // Save the draft edit and the new attachment together.
   return db.$transaction(async (tx) => {
     await checkStorage(tx, user.id, file.size);
     const complaint = changes ? await commit(c, changes, tx) : await reviseEvidenceDraft(tx, c);

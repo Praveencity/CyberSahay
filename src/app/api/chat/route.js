@@ -1,13 +1,12 @@
 import { endpoint, body, owner, limit, string } from "@/lib/security";
 import { chatTurn, getComplaint } from "@/lib/complaints";
-export const POST = endpoint(async (req) => {
-  const user = await owner(),
-    d = await body(req);
-  await limit("chat:" + user.id, 60, 60);
-  return {
-    complaint: await chatTurn(
-      await getComplaint(user.id, string(d.complaintId, 1, 100)),
-      d,
-    ),
-  };
+// This chat endpoint receives the complaint ID in the JSON body.
+export const POST = endpoint(async (request) => {
+  const { id: userId } = await owner();
+  const answer = await body(request);
+  await limit("chat:" + userId, 60, 60);
+
+  const complaintId = string(answer.complaintId, 1, 100);
+  const complaint = await getComplaint(userId, complaintId);
+  return { complaint: await chatTurn(complaint, answer) };
 });

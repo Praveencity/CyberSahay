@@ -15,6 +15,7 @@ export default function Admin() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
+  // Look up the account first so the form can send its current role on save.
   async function lookup(event) {
     event.preventDefault();
     if (busy) return;

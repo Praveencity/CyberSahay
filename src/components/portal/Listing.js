@@ -58,6 +58,7 @@ export default function Listing({ overview = false, filter }) {
       setBusy(false);
     }
   }
+  // Keep the loaded rows and continue from the cursor returned by the API.
   async function more() {
     setBusy(true);
     setError("");

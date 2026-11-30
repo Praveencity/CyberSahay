@@ -25,27 +25,28 @@ function passwordValue(value, creating = false) {
   return value;
 }
 export const POST = endpoint(async (req) => {
-  const d = await body(req),
-    s = await session();
-  if (d.action === "logout") {
-    s.destroy();
+  const data = await body(req);
+  const activeSession = await session();
+  if (data.action === "logout") {
+    activeSession.destroy();
     return { user: null };
   }
-  if (["register", "login"].includes(d.action)) {
-    const email = emailAddress(d.email);
+  // Registration and sign-in can run before a session has been established.
+  if (["register", "login"].includes(data.action)) {
+    const email = emailAddress(data.email);
     await limit("auth:" + email, 12, 900);
     await limit("auth-global", 600, 60);
-    const password = passwordValue(d.password, d.action === "register");
+    const password = passwordValue(data.password, data.action === "register");
     let user;
-    if (d.action === "register") {
-      const name = string(d.name, 1, 100);
+    if (data.action === "register") {
+      const name = string(data.name, 1, 100);
       try {
         user = await db.user.create({
           data: {
             email,
             name,
             passwordHash: await hash(password),
-            language: language(d.language || "en"),
+            language: language(data.language || "en"),
           },
         });
       } catch (e) {
@@ -60,12 +61,12 @@ export const POST = endpoint(async (req) => {
         user?.passwordHash || "dummy." + "00".repeat(64),
       );
       if (!user || !ok) fail(401, "Invalid email or password.");
-      if (d.adminLogin === true && user.role !== "ADMIN")
+      if (data.adminLogin === true && user.role !== "ADMIN")
         fail(403, "This account does not have Admin access.");
     }
-    s.uid = user.id;
-    s.version = user.sessionVersion;
-    await s.save();
+    activeSession.uid = user.id;
+    activeSession.version = user.sessionVersion;
+    await activeSession.save();
     return {
       user: Object.fromEntries(
         Object.keys(publicFields).map((k) => [k, user[k]]),
@@ -74,38 +75,40 @@ export const POST = endpoint(async (req) => {
   }
   const user = await owner();
   await limit("account:" + user.id, 40, 600);
-  if (d.action === "update")
+  if (data.action === "update")
     return {
       user: await db.user.update({
         where: { id: user.id },
-        data: { name: string(d.name, 1, 100), language: language(d.language) },
+        data: { name: string(data.name, 1, 100), language: language(data.language) },
         select: publicFields,
       }),
     };
-  if (!["clear", "delete", "password"].includes(d.action))
+  if (!["clear", "delete", "password"].includes(data.action))
     fail(400, "Unknown action.");
   const record = await db.user.findUniqueOrThrow({ where: { id: user.id } });
-  if (!(await matches(passwordValue(d.password), record.passwordHash)))
+  // Destructive and password actions require the current password.
+  if (!(await matches(passwordValue(data.password), record.passwordHash)))
     fail(403, "Incorrect current password.");
-  if (d.action === "delete") {
+  if (data.action === "delete") {
     await db.user.delete({
       where: { id: user.id, sessionVersion: record.sessionVersion },
     });
-    s.destroy();
+    activeSession.destroy();
     return { user: null };
   }
-  if (d.action === "clear") {
+  if (data.action === "clear") {
     await db.complaint.deleteMany({ where: { userId: user.id } });
     return { user };
   }
   const updated = await db.user.update({
     where: { id: user.id, sessionVersion: record.sessionVersion },
     data: {
-      passwordHash: await hash(passwordValue(d.newPassword, true)),
+      passwordHash: await hash(passwordValue(data.newPassword, true)),
+      // Old cookies stop matching after the password changes.
       sessionVersion: { increment: 1 },
     },
   });
-  s.version = updated.sessionVersion;
-  await s.save();
+  activeSession.version = updated.sessionVersion;
+  await activeSession.save();
   return { user };
 });

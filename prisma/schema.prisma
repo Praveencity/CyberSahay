@@ -36,6 +36,7 @@ model Complaint {
   evidence  EvidenceFile[]
   feedPost  FeedPost?
 
+  // Support an owner’s complaint listing and its creation-time cursor.
   @@index([userId, createdAt, id])
 }
 
@@ -61,6 +62,7 @@ model FeedVote {
   post   FeedPost @relation(fields: [postId], references: [id], onDelete: Cascade)
   user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  // A user can have one stored vote per post.
   @@id([postId, userId])
   @@index([userId])
 }
@@ -99,5 +101,6 @@ model GuideNote {
   text String
   version Int @default(1)
   updatedAt DateTime @updatedAt
+  // A guide can have one editor note per language.
   @@id([topic,language])
 }

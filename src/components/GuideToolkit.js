@@ -34,15 +34,17 @@ const advice = {
   ],
 };
 export default function GuideToolkit({ group, t }) {
-  const content = advice[group];
+  const [title, description, ...items] = advice[group];
+  // The checklist belongs to this guide view and lives in React state.
   const [checked, setChecked] = useState([]);
-  const items = content.slice(2);
-  const complete = checked.length === items.length;
+  const checkedCount = checked.length;
+  const itemCount = items.length;
+  const complete = checkedCount === itemCount;
   const progress = t(
     "{done} of {total} complete",
     "{total} में से {done} पूरे",
     "{total} ਵਿੱਚੋਂ {done} ਪੂਰੇ",
-  ).replace("{done}", checked.length).replace("{total}", items.length);
+  ).replace("{done}", checkedCount).replace("{total}", itemCount);
 
   function toggleItem(key) {
     setChecked((current) =>
@@ -59,8 +61,8 @@ export default function GuideToolkit({ group, t }) {
       <section className="guide-insight card">
         <Lightbulb size={23} aria-hidden="true" />
         <div>
-          <h2>{t(...content[0])}</h2>
-          <p>{t(...content[1])}</p>
+          <h2>{t(...title)}</h2>
+          <p>{t(...description)}</p>
         </div>
       </section>
       <section className="card guide-checklist" data-scroll-reveal id="action-checklist" aria-labelledby="checklist-title">
@@ -75,7 +77,7 @@ export default function GuideToolkit({ group, t }) {
           </span>
         </div>
         <div className="checklist-progress" aria-hidden="true">
-          <span style={{ inlineSize: `${checked.length / items.length * 100}%` }} />
+          <span style={{ inlineSize: `${checkedCount / itemCount * 100}%` }} />
         </div>
         <p>{t("Use this as a personal reminder. These checks stay on this page and are not a report.", "इसे निजी याददिहानी के लिए इस्तेमाल करें। ये चेक इसी पेज पर रहते हैं और रिपोर्ट नहीं हैं।", "ਇਸ ਨੂੰ ਨਿੱਜੀ ਯਾਦਦਿਹਾਨੀ ਵਜੋਂ ਵਰਤੋ। ਇਹ ਚੈੱਕ ਇਸੇ ਪੰਨੇ ਉੱਤੇ ਰਹਿੰਦੇ ਹਨ ਅਤੇ ਰਿਪੋਰਟ ਨਹੀਂ ਹਨ।")}</p>
         {items.map((item) => {
@@ -88,7 +90,7 @@ export default function GuideToolkit({ group, t }) {
             </label>
           );
         })}
-        <button type="button" className="checklist-reset" disabled={!checked.length} onClick={() => setChecked([])}>
+        <button type="button" className="checklist-reset" disabled={!checkedCount} onClick={() => setChecked([])}>
           {t("Clear checks", "सभी चेक हटाएँ", "ਸਾਰੇ ਚੈੱਕ ਹਟਾਓ")}
         </button>
       </section>

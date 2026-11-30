@@ -15,26 +15,28 @@ async function requireEditor() {
   if (user.role !== "EDITOR") fail(403, "Editor access required.");
   return user;
 }
-function key(topic, lang) {
+
+function noteKey(topic, lang) {
   if (!Object.hasOwn(guides, topic)) fail(400, "Unknown guide.");
   return { topic, language: language(lang) };
 }
 export const GET = endpoint(async (req) => {
   await requireEditor();
-  const p = new URL(req.url).searchParams;
-  const where = { topic_language: key(p.get("topic"), p.get("language")) };
+  const params = new URL(req.url).searchParams;
+  const where = { topic_language: noteKey(params.get("topic"), params.get("language")) };
   const note = await db.guideNote.findUnique({ where });
   return { text: note?.text ?? "", version: note?.version ?? 0 };
 });
 export const PUT = endpoint(async (req) => {
   const editor = await requireEditor();
   await limit("publish:" + editor.id, 60, 600);
-  const d = await body(req);
-  const identity = key(d.topic, d.language);
-  const text = string(d.text, 0, 2400);
-  if (!Number.isInteger(d.version) || d.version < 0)
+  const { topic, language: lang, text: submittedText, version } = await body(req);
+  const identity = noteKey(topic, lang);
+  const text = string(submittedText, 0, 2400);
+  if (!Number.isInteger(version) || version < 0)
     fail(400, "Invalid version.");
-  if (d.version === 0) {
+  // Version zero represents a note that has never been saved.
+  if (version === 0) {
     try {
       await db.guideNote.create({ data: { ...identity, text } });
     } catch (e) {
@@ -43,12 +45,13 @@ export const PUT = endpoint(async (req) => {
       throw e;
     }
   } else {
-    const changed = await db.guideNote.updateMany({
-      where: { ...identity, version: d.version },
+    // Save only the version the editor originally loaded.
+    const { count } = await db.guideNote.updateMany({
+      where: { ...identity, version },
       data: { text, version: { increment: 1 } },
     });
-    if (!changed.count)
+    if (!count)
       fail(409, "Another editor saved changes. Reload the current note.");
   }
-  return { text, version: d.version + 1 };
+  return { text, version: version + 1 };
 });

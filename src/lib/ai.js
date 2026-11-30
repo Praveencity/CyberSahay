@@ -31,6 +31,7 @@ function failureStatus(code) {
 // phrase that question but cannot write answers or change the report schema.
 export async function draftReply({ answers, category, opening, language }) {
   const lang = Object.hasOwn(completion, language) ? language : "en";
+  // The provider receives recognized signals and predefined prompts.
   const signals = keywords(answers.description);
   const local = opening ? classify(answers.description) : category;
   const choices = opening && signals.length ? categories : [local];
@@ -58,6 +59,7 @@ export async function draftReply({ answers, category, opening, language }) {
     };
   }
   if (!candidates[local].field) return result(local);
+  // The built-in questions keep the workflow available without an AI provider.
   if (!process.env.AI_API_KEY || !process.env.AI_MODEL) return result(local, "aiOff");
   try {
     const base = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
@@ -68,8 +70,10 @@ export async function draftReply({ answers, category, opening, language }) {
     const fieldByCategory = Object.fromEntries(choices.map((id) => [id, candidates[id].field]));
     const response = await fetch(url, {
       method: "POST",
+      // Fail if the configured provider redirects the request.
       redirect: "error",
       cache: "no-store",
+      // Bound the provider wait before the workflow falls back to a built-in question.
       signal: AbortSignal.timeout(18000),
       headers: {
         Authorization: "Bearer " + process.env.AI_API_KEY,
@@ -92,6 +96,7 @@ export async function draftReply({ answers, category, opening, language }) {
     } catch {
       return result(local, "aiInvalid");
     }
+    // Accept only a category and field the local workflow allowed.
     const wording = typeof reply?.question === "string" ? reply.question.trim() : "";
     if (
       !choices.includes(reply?.category) ||

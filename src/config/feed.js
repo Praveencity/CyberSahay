@@ -12,6 +12,7 @@ export const feedTypes = {
   other: ["evidence-timeline", "A community member encountered suspicious activity online."],
 };
 
+// Members choose a preset public summary for their complaint category.
 export function summaryOptions(category) {
   if (!Object.hasOwn(feedTypes, category)) return [];
   return ["A community member reported an incident in this category.", ...feedTypes[category].slice(1)];

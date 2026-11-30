@@ -1,6 +1,8 @@
 import "./globals.css";
 import { Header, Footer } from "../components/Shell";
 import { LanguageProvider } from "../components/Language";
+
+// Default metadata applies across the app. Pages can supply their own titles.
 export const metadata = {
   title: {
     default: "CyberSahay | Cybercrime Complaint Assistance",
@@ -23,6 +25,8 @@ export const metadata = {
       "Prepare and review a multilingual cybercrime complaint in English, Hindi, Hinglish, or Punjabi.",
   },
 };
+
+// Route content shares the navigation and language provider.
 export default function Layout({ children }) {
   return (
     <html lang="en">

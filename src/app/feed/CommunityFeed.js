@@ -57,6 +57,7 @@ function Results({ type, query, lang, t }) {
   const [revision, setRevision] = useState(0);
   const cursor = pages.at(-1);
   useEffect(() => {
+    // Cancel the previous search when the filter or page changes.
     const stop = new AbortController();
     const params = new URLSearchParams({ type, q: query });
     if (cursor) params.set("before", cursor);

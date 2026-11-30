@@ -1,3 +1,4 @@
+// Each field is stored in English, Hindi and Punjabi, in that order.
 export const guides = {
   "payment-and-investment-fraud": [
     "Payment and investment fraud",

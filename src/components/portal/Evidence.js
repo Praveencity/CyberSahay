@@ -14,6 +14,7 @@ export default function Evidence({ id }) {
   const router = useRouter();
   const complaintPath = id && "/complaints/" + encodeURIComponent(id);
   const url = complaintPath ? "/api" + complaintPath + "/evidence" : "/api/complaints/evidence";
+  // Load an attachment list only when this screen already has a complaint ID.
   const resource = useResource(complaintPath ? url : null);
   const files = resource.data?.files ?? [];
   const full = files.length >= maxEvidenceFiles;
@@ -61,6 +62,7 @@ export default function Evidence({ id }) {
       return;
     }
     data.set("file", file);
+    // Existing drafts need a version. New drafts need a language.
     if (id) data.set("version", String(resource.data.version));
     else data.set("language", lang);
 

@@ -20,6 +20,7 @@ export function useScrollReveal(pageKey) {
       }
     });
 
+    // Observe only unrevealed sections and respect the reduced-motion preference.
     function watchSections() {
       observer.disconnect();
       if (!motion.matches) return;

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { unsealData } from "iron-session";
 
+// Redirect unsigned visitors before rendering protected pages. APIs verify access separately.
 export async function proxy(request) {
   const cookie = request.cookies.get("portal_session")?.value;
   if (cookie && process.env.AUTH_SECRET) {

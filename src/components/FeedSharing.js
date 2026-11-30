@@ -18,7 +18,11 @@ export default function FeedSharing({ complaint, lang, t }) {
     setBusy(true);
     setError("");
     try {
-      resource.setData(post ? await api(url, "DELETE") : await api(url, "POST", { topic, version: complaint.version }));
+      // An existing post can be withdrawn. A new one uses the selected preset summary.
+      const result = post
+        ? await api(url, "DELETE")
+        : await api(url, "POST", { topic, version: complaint.version });
+      resource.setData(result);
     } catch (err) {
       setError(err.message);
     } finally {

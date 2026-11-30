@@ -14,6 +14,7 @@ import {
   useText,
   Workspace,
 } from "./shared";
+// Sign-in and registration share this form. The register prop chooses the fields.
 export function Auth({ register = false }) {
   const { w, lang, setLang } = useText(),
     [busy, setBusy] = useState(false),
@@ -142,6 +143,7 @@ export function Auth({ register = false }) {
     </main>
   );
 }
+// Manage the signed-in account, including language and password settings.
 export function Profile() {
   const router = useRouter();
   const { w, setLang } = useText(),

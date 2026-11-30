@@ -11,14 +11,16 @@ import {
   label,
 } from "./workflow";
 import { draftReply } from "./ai";
+// Look up the ID and owner together to keep private drafts scoped to one user.
 export async function getComplaint(userId, id, client = db, select) {
   return (
     (await client.complaint.findFirst({ where: { userId, id }, select })) ||
     fail(404, "Complaint not found.")
   );
 }
-export function checkVersion(d, c) {
-  if (d.version !== c.version)
+// Reject requests based on a draft that was already stale when it was loaded.
+export function checkVersion(input, complaint) {
+  if (input.version !== complaint.version)
     fail(409, "This draft changed. Reload before continuing.");
 }
 export function safeAnswer(value) {
@@ -27,26 +29,29 @@ export function safeAnswer(value) {
     fail(400, "Remove passwords, PINs, OTPs and card details before saving.");
   return text;
 }
-export async function commit(c, data, client = db) {
+export async function commit(complaint, data, client = db) {
+  // Repeat the version check in the write in case the draft changed after it was read.
   const result = await client.complaint.updateManyAndReturn({
-    where: { id: c.id, userId: c.userId, version: c.version },
+    where: { id: complaint.id, userId: complaint.userId, version: complaint.version },
+    // Save the new draft data and advance the version in the same write.
     data: { ...data, version: { increment: 1 } },
   });
   if (!result.length)
     fail(409, "This draft changed. Reload before continuing.");
   return result[0];
 }
-export function changes(d, c) {
-  checkVersion(d, c);
-  const category = d.category ?? c.category;
+export function changes(input, complaint) {
+  checkVersion(input, complaint);
+  const category = input.category ?? complaint.category;
   if (!categories.includes(category)) fail(400, "Invalid category.");
-  const valid = fields(category),
-    answers = {};
-  for (const key of valid) if (c.answers[key]) answers[key] = c.answers[key];
-  if (d.answers !== undefined) {
-    if (!d.answers || typeof d.answers !== "object" || Array.isArray(d.answers))
+  // Keep only the answers that belong to the selected category.
+  const valid = fields(category);
+  const answers = {};
+  for (const key of valid) if (complaint.answers[key]) answers[key] = complaint.answers[key];
+  if (input.answers !== undefined) {
+    if (!input.answers || typeof input.answers !== "object" || Array.isArray(input.answers))
       fail(400, "Invalid answers.");
-    for (const [key, value] of Object.entries(d.answers)) {
+    for (const [key, value] of Object.entries(input.answers)) {
       if (!valid.includes(key)) fail(400, "Invalid complaint field.");
       answers[key] = safeAnswer(value);
     }
@@ -54,15 +59,15 @@ export function changes(d, c) {
   return {
     category,
     answers,
-    language: language(d.language ?? c.language),
+    language: language(input.language ?? complaint.language),
     status: nextField(category, answers) ? "IN_PROGRESS" : "DRAFT_READY",
   };
 }
-export async function chatChanges(c, d) {
-  checkVersion(d, c);
-  const field = nextField(c.category, c.answers);
+export async function chatChanges(complaint, input) {
+  checkVersion(input, complaint);
+  const field = nextField(complaint.category, complaint.answers);
   if (!field) fail(400, "Review your completed draft.");
-  const answer = d.skip ? SKIPPED : safeAnswer(d.text);
+  const answer = input.skip ? SKIPPED : safeAnswer(input.text);
   if (
     !answer ||
     (field === "description" &&
@@ -70,17 +75,18 @@ export async function chatChanges(c, d) {
   )
     fail(400, "Describe the incident first.");
   const reply = await draftReply({
-    answers: { ...c.answers, [field]: answer },
-    category: c.category,
+    answers: { ...complaint.answers, [field]: answer },
+    category: complaint.category,
     opening: field === "description",
-    language: c.language,
+    language: complaint.language,
   });
+  // Store the submitted answer and the next assistant reply in the transcript.
   const messages = [
-    ...c.messages,
+    ...complaint.messages,
     {
       role: "user",
       text: [SKIPPED, UNKNOWN, NOT_APPLICABLE].includes(answer)
-        ? label(answer, c.language)
+        ? label(answer, complaint.language)
         : answer,
     },
     reply.message,
@@ -93,6 +99,7 @@ export async function chatChanges(c, d) {
   };
 }
 
-export async function chatTurn(c, d) {
-  return commit(c, await chatChanges(c, d));
+export async function chatTurn(complaint, input) {
+  const updatedFields = await chatChanges(complaint, input);
+  return commit(complaint, updatedFields);
 }

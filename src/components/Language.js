@@ -8,6 +8,7 @@ const Language = createContext(null);
 export function LanguageProvider({ children }) {
   const [lang, update] = useState("en");
   useEffect(() => {
+    // Restore the browser’s language preference after hydration.
     const saved = document.cookie.match(
       /(?:^|; )language=([^;]+)(?:;|$)/,
     )?.[1];

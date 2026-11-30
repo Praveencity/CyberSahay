@@ -10,8 +10,10 @@ export const PUT = endpoint(async (req, ctx) => {
   const { value } = await body(req);
   if (![1, -1, 0].includes(value)) fail(400, "Invalid vote.");
   return db.$transaction(async tx => {
+    // Lock the post while changing the vote and reading its new totals.
     const rows = await tx.$queryRaw`SELECT "id" FROM "FeedPost" WHERE "id" = ${postId} FOR UPDATE`;
     if (!rows.length) fail(404, "Post not found.");
+    // Zero clears the vote. Other values replace or create this user’s vote.
     if (value === 0) {
       await tx.feedVote.deleteMany({ where: { postId, userId } });
     } else {

@@ -129,6 +129,7 @@ export function awarenessText(lang, en, hi, pa, bengali, tamil) {
 
 export function guideCopy(slug, lang) {
   if (guideTranslations[lang]) return guideTranslations[lang][slug];
+  // The main catalog repeats English, Hindi and Punjabi for every guide field.
   const offset = { hi: 1, pa: 2 }[lang] || 0;
   return guides[slug].filter((_, index) => index % 3 === offset);
 }

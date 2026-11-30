@@ -159,6 +159,7 @@ export default function Assistant({ initialId, initialStarter }) {
     setError("");
     try {
       if (attachment) {
+        // Evidence uploads carry the file and, when present, the chat answer.
         const data = new FormData();
         data.set("file", attachment);
         if (c) {
@@ -179,6 +180,7 @@ export default function Assistant({ initialId, initialStarter }) {
         setText("");
         return;
       }
+      // The first text-only turn needs a saved draft ID before it can send an answer.
       let current = c;
       if (!current) {
         current = (await api("/api/complaints", "POST", { language }))
@@ -206,6 +208,7 @@ export default function Assistant({ initialId, initialStarter }) {
       setBusy(false);
     }
   }
+  // Replace the saved record while keeping the unsent answer in the composer.
   async function reloadDraft() {
     setBusy(true);
     try {
@@ -317,19 +320,6 @@ export default function Assistant({ initialId, initialStarter }) {
       )}
     </>
   );
-  function openPreview() {
-    if (detailsDialog.current?.open) detailsDialog.current.close();
-    setCopiedPreview(false);
-    previewDialog.current?.showModal();
-  }
-  async function copyPreview() {
-    if (!c) return;
-    try {
-      await navigator.clipboard.writeText(formatComplaintText(c, files));
-      setCopiedPreview(true);
-      setTimeout(() => setCopiedPreview(false), 2500);
-    } catch {}
-  }
 
   return (
     <main className="conversation-workspace">
@@ -493,21 +483,7 @@ export default function Assistant({ initialId, initialStarter }) {
                   const mine = m.role?.toLowerCase() === "user";
                   const incoming = !mine && i === newReplyIndex;
                   const message = [UNKNOWN, SKIPPED, NOT_APPLICABLE].includes(m.text) ? label(m.text, language) : m.text;
-                  function openPreview() {
-    if (detailsDialog.current?.open) detailsDialog.current.close();
-    setCopiedPreview(false);
-    previewDialog.current?.showModal();
-  }
-  async function copyPreview() {
-    if (!c) return;
-    try {
-      await navigator.clipboard.writeText(formatComplaintText(c, files));
-      setCopiedPreview(true);
-      setTimeout(() => setCopiedPreview(false), 2500);
-    } catch {}
-  }
-
-  return (
+                  return (
                     <article key={m.id || i} className={"portal-bubble" + (mine ? " mine" : "")}>
                       <span className="sr-only">{w(mine ? "you" : "assistant")}: </span>
                       <p id={questionInChat && m === lastReply ? "current-chat-question" : undefined}>

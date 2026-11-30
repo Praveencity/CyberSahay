@@ -1,4 +1,5 @@
 // Specific questions sit between the common incident and follow-up sections.
+// Each schema adds incident-specific questions to the shared complaint fields.
 export const schemas = {
   payment: [
     "amount",

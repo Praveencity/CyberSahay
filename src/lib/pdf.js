@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { words } from "../components/portal/words";
 import { fields, label, SKIPPED, UNKNOWN, NOT_APPLICABLE } from "./workflow";
+// Render user input as text when inserting it into the document HTML.
 const escape = (value) =>
   String(value).replace(
     /[&<>"']/g,
@@ -11,6 +12,7 @@ const escape = (value) =>
         c
       ],
   );
+// Cache the embedded fonts for subsequent PDF requests in this process.
 let fontStyle;
 async function styles() {
   if (!fontStyle)
@@ -37,6 +39,7 @@ async function styles() {
       });
   return fontStyle;
 }
+// Turn the draft and attachment metadata into downloadable PDF bytes.
 export async function generatePdf(c, files = []) {
   const l = (k) => escape(label(k, c.language));
   const isOmitted = (k) => !c.answers[k]?.trim() || c.answers[k] === SKIPPED;
@@ -162,11 +165,13 @@ export async function generatePdf(c, files = []) {
         dateStr +
         "</div></html>",
     );
+    // Wait for the bundled fonts so the PDF uses the correct script glyphs.
     await page.evaluate(() => document.fonts.ready);
     return await page.pdf({
       format: "A4",
       margin: { top: "18mm", bottom: "18mm", left: "20mm", right: "20mm" },
     });
+  // Release Chromium even when rendering the document throws.
   } finally {
     await browser.close();
   }
