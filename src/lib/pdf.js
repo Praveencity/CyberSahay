@@ -39,6 +39,9 @@ async function styles() {
 }
 export async function generatePdf(c, files = []) {
   const l = (k) => escape(label(k, c.language));
+  const isOmitted = (k) => !c.answers[k]?.trim() || c.answers[k] === SKIPPED;
+  const isMissing = (k) =>
+    !c.answers[k] || [SKIPPED, UNKNOWN, NOT_APPLICABLE].includes(c.answers[k]);
   const value = (k) => {
     const v = c.answers[k];
     return !v
@@ -47,22 +50,44 @@ export async function generatePdf(c, files = []) {
         ? l(v)
         : escape(v);
   };
-  const rows = fields(c.category)
-    .filter((k) => k !== "name")
+  const reference = escape(c.id.slice(-8).toUpperCase());
+  const dateStr = escape(
+    new Intl.DateTimeFormat(c.language + "-IN", {
+      dateStyle: "long",
+      timeZone: "Asia/Kolkata",
+    }).format(new Date()),
+  );
+  const detailKeys = [
+    "name",
+    ...fields(c.category).filter((k) => k !== "name" && k !== "description"),
+  ].filter((k) => !isOmitted(k));
+  const rows = detailKeys
     .map(
       (k) =>
-        "<section><strong>" +
+        '<tr><th>' +
         l(k) +
-        "</strong><div>" +
+        '</th><td' +
+        (isMissing(k) ? ' class="muted"' : "") +
+        ">" +
         value(k) +
-        "</div></section>",
+        "</td></tr>",
     )
     .join("");
   const evidence = files.length
-    ? "<section><strong>" + escape(words("listOfEvidence", c.language)) + "</strong><ul>" +
-      files.map((file) => "<li><div>" + escape(file.name) + "</div>" +
-        (file.note ? "<div>" + escape(file.note) + "</div>" : "") + "</li>").join("") +
-      "</ul></section>"
+    ? '<section class="evidence"><h3>' +
+      escape(words("listOfEvidence", c.language)) +
+      "</h3><ol>" +
+      files
+        .map(
+          (file) =>
+            "<li><strong>" +
+            escape(file.name) +
+            "</strong>" +
+            (file.note ? '<div class="note">' + escape(file.note) + "</div>" : "") +
+            "</li>",
+        )
+        .join("") +
+      "</ol></section>"
     : "";
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,
@@ -75,39 +100,67 @@ export async function generatePdf(c, files = []) {
         c.language +
         '"><meta charset=utf-8><style>' +
         (await styles()) +
-        "body{font:11pt/1.6 NotoSans,NotoSansDevanagari,NotoSansGurmukhi;color:#142b46}h1{font-size:19pt}section{padding:6pt 0;border-bottom:1px solid #dae2e8}strong{display:block;break-after:avoid;color:#274e77}div{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#526477}</style><h1>" +
+        "body{font:10.5pt/1.6 NotoSans,NotoSansDevanagari,NotoSansGurmukhi;color:#241a37;margin:0}" +
+        ".head{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #241a37;padding-bottom:8pt;margin-bottom:14pt}" +
+        ".badge{font-size:8.5pt;font-weight:700;text-transform:uppercase;letter-spacing:.04em;background:#ede5ff;color:#382579;padding:2pt 7pt;border-radius:999px}" +
+        ".meta{font-size:9pt;color:#534861}" +
+        ".to{font-weight:700;margin:0 0 10pt}" +
+        ".subject{border-left:3pt solid #5236ad;background:#faf9fc;padding:7pt 10pt;margin:10pt 0 12pt}" +
+        ".subject h1{font-size:12pt;margin:0;line-height:1.4}" +
+        "table{width:100%;border-collapse:collapse;margin:12pt 0;border-top:1px solid #e1dbe9}" +
+        "th,td{padding:6pt 4pt;border-bottom:1px solid #e1dbe9;text-align:left;vertical-align:top}" +
+        "th{width:32%;color:#534861;font-weight:600}" +
+        "td{white-space:pre-wrap;overflow-wrap:anywhere}" +
+        ".muted{color:#534861;font-style:italic}" +
+        ".narrative{border:1px solid #e1dbe9;background:#faf9fc;padding:9pt 11pt;border-radius:4pt;margin:12pt 0}" +
+        "h3{font-size:9.5pt;text-transform:uppercase;letter-spacing:.03em;color:#382579;margin:0 0 5pt}" +
+        ".narrative div{white-space:pre-wrap;overflow-wrap:anywhere}" +
+        ".evidence ol{margin:4pt 0 0;padding-left:16pt}" +
+        ".evidence li{margin-bottom:4pt}" +
+        ".note{color:#534861;font-size:9.5pt}" +
+        ".closing{margin-top:16pt;padding-top:10pt;border-top:1px solid #e1dbe9}" +
+        "</style>" +
+        '<div class="head"><span class="badge">' +
         l("draft") +
-        "</h1><p>" +
+        '</span><span class="meta">' +
+        escape(words("ref", c.language)) +
+        ": <strong>" +
+        reference +
+        "</strong> &nbsp;·&nbsp; " +
+        dateStr +
+        "</span></div>" +
+        '<p class="to">' +
         l("to") +
-        "</p><h2>" +
+        "</p>" +
+        '<div class="subject"><h1>' +
         l("subject") +
         " — " +
         l(c.category) +
-        "</h2><p>" +
+        "</h1></div>" +
+        "<p>" +
         l("greeting") +
         "</p><p>" +
         l("intro") +
-        "</p><section><strong>" +
-        l("name") +
-        "</strong>" +
-        value("name") +
-        "</section>" +
-        rows +
+        "</p>" +
+        (!isOmitted("description")
+          ? '<section class="narrative"><h3>' +
+            l("description") +
+            '</h3><div' +
+            (isMissing("description") ? ' class="muted"' : "") +
+            ">" +
+            value("description") +
+            "</div></section>"
+          : "") +
+        (rows ? "<table>" + rows + "</table>" : "") +
         evidence +
         "<p>" +
         l("request") +
-        "</p><p>" +
+        '</p><div class="closing">' +
         l("closing") +
+        (!isOmitted("name") ? "<br><strong>" + value("name") + "</strong>" : "") +
         "<br>" +
-        value("name") +
-        "<br>" +
-        escape(
-          new Intl.DateTimeFormat(c.language + "-IN", {
-            dateStyle: "long",
-            timeZone: "Asia/Kolkata",
-          }).format(new Date()),
-        ) +
-        "</p></html>",
+        dateStr +
+        "</div></html>",
     );
     await page.evaluate(() => document.fonts.ready);
     return await page.pdf({

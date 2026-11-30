@@ -15,9 +15,9 @@ export function Header() {
   useEffect(() => {
     let active = true;
     fetch("/api/account", { cache: "no-store" })
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : { user: null }))
       .then((d) => {
-        if (active) setUser(d.user);
+        if (active) setUser(d.user ?? null);
       })
       .catch(() => {});
     return () => {
@@ -142,11 +142,17 @@ export function Footer() {
                 "ਅਧਿਕਾਰਤ ਰਿਪੋਰਟਿੰਗ ਪੋਰਟਲ",
               ),
             ],
-          ].map(([h, s]) => (
-            <Link key={h} href={h}>
-              {s}
-            </Link>
-          ))}
+          ].map(([h, s]) =>
+            h.startsWith("http") ? (
+              <a key={h} href={h} target="_blank" rel="noopener noreferrer">
+                {s}
+              </a>
+            ) : (
+              <Link key={h} href={h}>
+                {s}
+              </Link>
+            ),
+          )}
         </nav>
       </div>
     </footer>

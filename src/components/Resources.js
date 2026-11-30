@@ -13,6 +13,7 @@ import {
   Bookmark,
   X,
 } from "lucide-react";
+import CommunityFeed from "../app/feed/CommunityFeed";
 import GuideToolkit from "./GuideToolkit";
 import { SafetyDiagram } from "./SafetyVisual";
 import { awarenessLanguages, awarenessPath, awarenessText, guideCopy } from "../config/awareness-language";
@@ -70,13 +71,13 @@ function Category({ slug, t }) {
   );
 }
 
-export function Awareness({ selectedGroup, requestedLanguage, savedOnly }) {
+export function Awareness({ selectedGroup, requestedLanguage, savedOnly, showFeed }) {
   const { lang, selected, t } = useAwarenessLanguage(requestedLanguage);
   const [query, setQuery] = useState("");
   const savedGuides = useSavedGuides();
   const ready = !savedOnly || savedGuides !== null;
   const search = useRef(null);
-  const reveal = useScrollReveal(`${selectedGroup}:${lang}:${query}:${savedOnly}:${savedGuides?.join(",")}`);
+  const reveal = useScrollReveal(`${showFeed}:${selectedGroup}:${lang}:${query}:${savedOnly}:${savedGuides?.join(",")}`);
   const group = Object.hasOwn(groups, selectedGroup) ? selectedGroup : "all";
   const terms = query.trim().normalize("NFKC").toLowerCase().split(/\s+/).filter(Boolean);
   const visible = orderedTopics.filter((slug) => {
@@ -99,9 +100,11 @@ export function Awareness({ selectedGroup, requestedLanguage, savedOnly }) {
           <h1>{t("Cyber awareness", "साइबर जागरूकता", "ਸਾਈਬਰ ਜਾਗਰੂਕਤਾ")}</h1>
           <p>
             {t(
-              "Look up a message, payment request or account problem. Each guide explains what to check and what to keep.",
-              "संदेश, भुगतान अनुरोध या खाते की समस्या खोजें। जानें क्या जाँचें और क्या सहेजें।",
-              "ਸੁਨੇਹਾ, ਭੁਗਤਾਨ ਬੇਨਤੀ ਜਾਂ ਖਾਤੇ ਦੀ ਸਮੱਸਿਆ ਲੱਭੋ। ਜਾਣੋ ਕੀ ਜਾਂਚਣਾ ਹੈ ਤੇ ਕੀ ਸੰਭਾਲਣਾ ਹੈ।",
+              "Explore safety guides and read community reports about suspicious messages, payments and account problems.",
+              "संदिग्ध संदेशों, भुगतान और खातों से जुड़ी सुरक्षा मार्गदर्शिकाएँ और सामुदायिक रिपोर्ट पढ़ें।",
+              "ਸ਼ੱਕੀ ਸੁਨੇਹਿਆਂ, ਭੁਗਤਾਨਾਂ ਅਤੇ ਖਾਤਿਆਂ ਬਾਰੇ ਸੁਰੱਖਿਆ ਗਾਈਡਾਂ ਅਤੇ ਭਾਈਚਾਰਕ ਰਿਪੋਰਟਾਂ ਪੜ੍ਹੋ।",
+              "সন্দেহজনক বার্তা, পেমেন্ট ও অ্যাকাউন্টের সমস্যা নিয়ে সুরক্ষা গাইড ও কমিউনিটির রিপোর্ট পড়ুন।",
+              "சந்தேகமான செய்திகள், பணம் செலுத்துதல் மற்றும் கணக்குச் சிக்கல்கள் குறித்த பாதுகாப்பு வழிகாட்டிகளையும் சமூகப் பதிவுகளையும் படியுங்கள்.",
             )}
           </p>
         </div>
@@ -115,6 +118,15 @@ export function Awareness({ selectedGroup, requestedLanguage, savedOnly }) {
           fetchPriority="high"
         />
       </header>
+      <nav className="awareness-sections" aria-label={t("Cyber awareness", "साइबर जागरूकता", "ਸਾਈਬਰ ਜਾਗਰੂਕਤਾ")}>
+        <Link href={awarenessPath({ group, lang: selected, saved: savedOnly })} aria-current={!showFeed ? "page" : undefined} scroll={false}>
+          {t("Safety guides", "सुरक्षा मार्गदर्शिकाएँ", "ਸੁਰੱਖਿਆ ਗਾਈਡਾਂ", "সুরক্ষা গাইড", "பாதுகாப்பு வழிகாட்டிகள்")}
+        </Link>
+        <Link href={"/awareness?view=feed" + (selected ? "&lang=" + selected : "")} aria-current={showFeed ? "page" : undefined} scroll={false}>
+          {t("Community feed", "सामुदायिक फ़ीड", "ਭਾਈਚਾਰਕ ਫੀਡ", "কমিউনিটি ফিড", "சமூகப் பதிவுகள்")}
+        </Link>
+      </nav>
+      {showFeed ? <CommunityFeed /> : <>
       <AwarenessLanguageLinks group={group} lang={lang} saved={savedOnly} t={t} />
       <div className="awareness-search" role="search">
         <label htmlFor="guide-search">
@@ -203,6 +215,7 @@ export function Awareness({ selectedGroup, requestedLanguage, savedOnly }) {
         <h2>{t("If you think it’s a scam", "अगर आपको ठगी का शक है", "ਜੇ ਤੁਹਾਨੂੰ ਠੱਗੀ ਦਾ ਸ਼ੱਕ ਹੈ", "প্রতারণা মনে হলে", "மோசடியாகத் தோன்றினால்")}</h2>
         <SafetyDiagram t={t} />
       </section>
+      </>}
       <Official translate={t} />
     </main>
   );
@@ -460,6 +473,11 @@ export function Information({ kind }) {
       <p>{body}</p>
       {kind === "privacy" && (
         <>
+          <p>{t(
+            "Sharing to the public community feed is optional. Visitors see the complaint type, the summary you select and the sharing date. You can remove your post from the complaint review screen.",
+            "सामुदायिक फ़ीड में साझा करना वैकल्पिक है। लोग शिकायत का प्रकार, चुना हुआ सारांश और साझा करने की तारीख देख सकते हैं। शिकायत समीक्षा से पोस्ट हटा सकते हैं।",
+            "ਭਾਈਚਾਰਕ ਫੀਡ ਵਿੱਚ ਸਾਂਝਾ ਕਰਨਾ ਤੁਹਾਡੀ ਚੋਣ ਹੈ। ਲੋਕ ਸ਼ਿਕਾਇਤ ਦੀ ਕਿਸਮ, ਚੁਣਿਆ ਸਾਰ ਅਤੇ ਸਾਂਝਾ ਕਰਨ ਦੀ ਤਾਰੀਖ ਵੇਖ ਸਕਦੇ ਹਨ। ਸ਼ਿਕਾਇਤ ਦੀ ਸਮੀਖਿਆ ਤੋਂ ਪੋਸਟ ਹਟਾ ਸਕਦੇ ਹੋ।",
+          )}</p>
           <p>
             {t(
               "Admins can look up account names and email addresses to manage Member and Guide editor roles.",

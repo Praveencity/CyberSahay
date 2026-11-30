@@ -471,8 +471,10 @@ input, select, textarea { background: var(--surface); color: var(--ink); padding
 .guide-checklist label { display: flex; gap: .7rem; align-items: baseline; padding: .7rem 0; cursor: pointer; }
 .guide-checklist input { width: 1.1rem; height: 1.1rem; flex: none; accent-color: var(--brand); }
 .guide-checklist .is-checked { color: var(--accent-ink); }
-.guide-checklist .is-checked svg { flex: none; }
-.guide-checklist .section-heading > span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.guide-checklist [role="status"] { display: inline-flex; align-items: center; gap: .35rem; color: var(--muted); font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.guide-checklist [data-complete="true"] { color: var(--teal); }
+.checklist-reset { min-height: 44px; padding-inline: .25rem; background: transparent; border: 0; color: var(--brand); font-size: .9375rem; text-decoration: underline; text-underline-offset: .2em; }
+.checklist-reset:disabled { color: var(--muted); text-decoration: none; }
 .checklist-progress { height: 6px; margin-top: .75rem; overflow: hidden; border-radius: 999px; background: var(--accent-soft); }
 .checklist-progress span { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
 .guide-cta > svg, .guide-insight > svg, .official-card > svg { color: var(--brand); margin-bottom: .65rem; }
@@ -653,7 +655,7 @@ input, select, textarea { background: var(--surface); color: var(--ink); padding
   .hero-steps li { animation: show-step 340ms var(--motion-ease) 160ms backwards; }
   .hero-steps li:nth-child(2) { animation-delay: 220ms; }
   .hero-steps li:nth-child(3) { animation-delay: 280ms; }
-  .guide-save[aria-pressed="true"] svg, .guide-checklist .is-checked svg {
+  .guide-save[aria-pressed="true"] svg, .guide-checklist [data-complete="true"] svg {
     animation: settle-icon 220ms var(--motion-ease);
   }
   .checklist-progress span { transition: inline-size 260ms var(--motion-ease); }

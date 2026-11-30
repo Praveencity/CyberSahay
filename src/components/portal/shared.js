@@ -13,14 +13,16 @@ import {
   Plus,
   LogOut,
   Paperclip,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { useLanguage } from "../Language";
 import { words } from "./words";
 import "./portal.css";
 
 export function useText() {
-  const { lang, setLang } = useLanguage();
-  return { lang, setLang, w: (key) => words(key, lang) };
+  const { lang, setLang, t } = useLanguage();
+  return { lang, setLang, t, w: (key) => words(key, lang) };
 }
 export function loginPath() {
   return (
@@ -157,11 +159,33 @@ export function Workspace({ children, section }) {
     </main>
   );
 }
-export function Field({ label, ...props }) {
+export function Field({ label, type, ...props }) {
+  const { t } = useLanguage();
+  const [visible, setVisible] = useState(false);
+  const isPassword = type === "password";
+  const toggleLabel = visible
+    ? t("Hide password", "पासवर्ड छिपाएँ", "ਪਾਸਵਰਡ ਲੁਕਾਓ")
+    : t("Show password", "पासवर्ड दिखाएँ", "ਪਾਸਵਰਡ ਦਿਖਾਓ");
+
   return (
     <label className="portal-field">
       {label}
-      <input {...props} />
+      {isPassword ? (
+        <span className="portal-password-wrap">
+          <input type={visible ? "text" : "password"} {...props} />
+          <button
+            type="button"
+            className="portal-password-toggle"
+            aria-label={toggleLabel}
+            aria-pressed={visible}
+            onClick={() => setVisible((v) => !v)}
+          >
+            {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+          </button>
+        </span>
+      ) : (
+        <input type={type} {...props} />
+      )}
     </label>
   );
 }

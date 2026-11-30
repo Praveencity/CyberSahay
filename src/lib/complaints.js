@@ -11,9 +11,9 @@ import {
   label,
 } from "./workflow";
 import { draftReply } from "./ai";
-export async function getComplaint(userId, id, client = db) {
+export async function getComplaint(userId, id, client = db, select) {
   return (
-    (await client.complaint.findFirst({ where: { userId, id } })) ||
+    (await client.complaint.findFirst({ where: { userId, id }, select })) ||
     fail(404, "Complaint not found.")
   );
 }

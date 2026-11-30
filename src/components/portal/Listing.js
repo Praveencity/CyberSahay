@@ -1,20 +1,22 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { FileText, Files, FileCheck2, Plus, FolderOpen, Trash2 } from "lucide-react";
+import { FileText, Files, FileCheck2, Plus, FolderOpen, Search, Trash2, X } from "lucide-react";
 import { api, Notice, useResource, useText, Workspace } from "./shared";
 import { label } from "../../lib/workflow";
 export default function Listing({ overview = false, filter }) {
-  const { lang, w } = useText(),
-    query = new URLSearchParams(
-      ["drafts", "generated"].includes(filter) ? { filter } : {},
-    ),
+  const { lang, t, w } = useText(),
+    query = new URLSearchParams({
+      ...(["drafts", "generated"].includes(filter) && { filter }),
+      ...(!overview && { stats: "0" }),
+    }),
     resource = useResource("/api/complaints?" + query),
     [extra, setExtra] = useState([]),
     [next, setNext] = useState(undefined),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [deletedRef, setDeletedRef] = useState("");
+    [deletedRef, setDeletedRef] = useState(""),
+    [search, setSearch] = useState("");
   const data = resource.data,
     section = overview
       ? "overview"
@@ -25,6 +27,17 @@ export default function Listing({ overview = false, filter }) {
           : "complaints";
   const rows = [...(data?.complaints || []), ...extra],
     cursor = next === undefined ? data?.nextCursor : next;
+  const term = search.trim().toLowerCase();
+  const visibleRows = overview
+    ? rows.slice(0, 6)
+    : term
+      ? rows.filter((c) => {
+          const ref = c.id.slice(-8).toLowerCase();
+          const cat = label(c.category, lang).toLowerCase();
+          const st = w(c.status).toLowerCase();
+          return ref.includes(term) || cat.includes(term) || st.includes(term);
+        })
+      : rows;
   const latestDraft = rows.find((c) => c.status !== "DOCUMENT_GENERATED");
   async function remove(c) {
     const reference = c.id.slice(-8).toUpperCase();
@@ -135,9 +148,39 @@ export default function Listing({ overview = false, filter }) {
                 <Link href="/complaints">{w("complaints")}</Link>
               )}
             </header>
-            {rows.length ? (
+            {!overview && rows.length > 0 && (
+              <div className="portal-search">
+                <Search size={16} aria-hidden="true" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={t(
+                    "Filter by reference or category",
+                    "संदर्भ या श्रेणी से खोजें",
+                    "ਹਵਾਲੇ ਜਾਂ ਸ਼੍ਰੇਣੀ ਨਾਲ ਖੋਜੋ",
+                  )}
+                  aria-label={t(
+                    "Filter by reference or category",
+                    "संदर्भ या श्रेणी से खोजें",
+                    "ਹਵਾਲੇ ਜਾਂ ਸ਼੍ਰੇਣੀ ਨਾਲ ਖੋਜੋ",
+                  )}
+                />
+                {search && (
+                  <button
+                    type="button"
+                    className="portal-search-clear"
+                    onClick={() => setSearch("")}
+                    aria-label={t("Clear search", "खोज हटाएँ", "ਖੋਜ ਸਾਫ਼ ਕਰੋ")}
+                  >
+                    <X size={16} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            )}
+            {visibleRows.length ? (
               <ul className="portal-report-list" role="list">
-                {(overview ? rows.slice(0, 6) : rows).map((c) => {
+                {visibleRows.map((c) => {
                   const reference = c.id.slice(-8).toUpperCase();
                   return (
                     <li key={c.id}>
@@ -170,7 +213,24 @@ export default function Listing({ overview = false, filter }) {
             ) : (
               <div className="portal-empty">
                 <FolderOpen aria-hidden="true" />
-                <p>{w("empty")}</p>
+                <p>
+                  {rows.length && term
+                    ? t(
+                        "No matching complaints.",
+                        "कोई मिलती-जुलती शिकायत नहीं मिली।",
+                        "ਕੋਈ ਮੇਲ ਖਾਂਦੀ ਸ਼ਿਕਾਇਤ ਨਹੀਂ ਮਿਲੀ।",
+                      )
+                    : w("empty")}
+                </p>
+                {rows.length && term ? (
+                  <button type="button" className="portal-secondary" onClick={() => setSearch("")}>
+                    {t("Clear search", "खोज हटाएँ", "ਖੋਜ ਸਾਫ਼ ਕਰੋ")}
+                  </button>
+                ) : (
+                  <Link className="portal-secondary" href="/assistant">
+                    {w("new")}
+                  </Link>
+                )}
               </div>
             )}
             {!overview && cursor && (

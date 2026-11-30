@@ -9,12 +9,21 @@ import {
   nextField,
   isRequired,
   progress,
+  extractFacts,
   UNKNOWN,
   SKIPPED,
   NOT_APPLICABLE,
   sensitive,
 } from "../src/lib/workflow.js";
 import { draftReply } from "../src/lib/ai.js";
+
+const shoppingDescription = [
+  "The kettle was purchased online on November 15, 2026, under Order #ORD-98432, for ₹2,499.",
+  "The package arrived on November 20, 2026, but the kettle stops heating after 10 seconds and leaks water from the base.",
+  "I contacted your chat support on November 22, 2026 (Ticket #SUP-4410), and was told a replacement would be arranged.",
+  "Please issue a full refund of ₹2,499 to my original payment method.",
+  "I have attached a copy of the invoice, photos of the leak, and a short video showing the malfunction.",
+].join(" ");
 
 test("category-specific questions and human-readable translations cover every flow", () => {
   assert.equal(categories.length, 10);
@@ -110,6 +119,13 @@ test("AI writes opening and follow-up questions without receiving personal answe
   assert.ok(context.keywords.includes("upi"));
   assert.doesNotMatch(JSON.stringify(calls), /victim@|19 March|test-only|via Paytm/);
 
+  providerReply = { category: "shopping", field: "time", question: "Around what time did you notice the issue?" };
+  const shopping = await draftReply({ ...opening, answers: { description: shoppingDescription } });
+  assert.equal(shopping.answers.date, "November 20, 2026");
+  assert.equal(shopping.message.field, "time");
+  assert.equal(shopping.message.source, "aiGemini");
+  assert.doesNotMatch(JSON.stringify(calls.at(-1).body), /November|ORD-98432|SUP-4410|2,499/);
+
   providerReply.field = "contact";
   assert.equal((await draftReply(followup)).message.source, "aiInvalid");
   for (const [status, expected] of [[429, "aiQuota"], [403, "aiAccess"], [404, "aiConfig"], [503, "aiUnavailable"]]) {
@@ -126,7 +142,6 @@ test("AI writes opening and follow-up questions without receiving personal answe
   assert.ok(done.complete);
   assert.equal(mock.mock.callCount(), before);
 });
-import { extractFacts } from "../src/lib/workflow.js";
 test("extracts explicit details without guessing dates, ambiguous amounts or absent facts", () => {
   assert.deepEqual(
     extractFacts(
@@ -147,6 +162,27 @@ test("extracts explicit details without guessing dates, ambiguous amounts or abs
     extractFacts("I sent ₹10 on Telegram via PhonePe", "phishing"),
     {},
   );
+});
+
+test("extracts order, incident and support details from a shopping narrative", () => {
+  assert.deepEqual(extractFacts(shoppingDescription, "shopping"), {
+    orderDate: "November 15, 2026",
+    date: "November 20, 2026",
+    reference: "ORD-98432",
+    amount: "₹2,499",
+    actions: "I contacted your chat support on November 22, 2026 (Ticket #SUP-4410), and was told a replacement would be arranged",
+    evidence: "a copy of the invoice, photos of the leak, and a short video showing the malfunction",
+  });
+  assert.deepEqual(
+    extractFacts("I bought a kettle on 15 November. It arrived on 20 November. I contacted support on 22 November.", "shopping"),
+    { orderDate: "15 November", actions: "I contacted support on 22 November" },
+  );
+  assert.deepEqual(
+    extractFacts("I ordered a kettle on 15 November for ₹2,499. I ordered a toaster on 16 November for ₹1,000.", "shopping"),
+    {},
+  );
+  assert.deepEqual(extractFacts("I never ordered a kettle on 15 November.", "shopping"), {});
+  assert.equal(extractFacts(`${shoppingDescription}\nIncident date: 21 November`, "shopping").date, "21 November");
 });
 
 test("development accepts same-port loopback aliases and preserves cross-origin rejection", async () => {

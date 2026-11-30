@@ -17,8 +17,12 @@ import {
   Paperclip,
   ClipboardList,
   ChevronDown,
+  Copy,
+  Check,
+  ExternalLink,
 } from "lucide-react";
 import { api, LanguageSelect, Notice, useResource, useText } from "./shared";
+import { Draft, formatComplaintText } from "./Review";
 import { handleImagePaste, PendingAttachment } from "./Attachment";
 import { maxEvidenceBytes, maxEvidenceFiles } from "../../config/evidence";
 import { starters } from "./starters";
@@ -46,8 +50,8 @@ function IncomingReply({ text }) {
 }
 
 export default function Assistant({ initialId, initialStarter }) {
-  const { w, lang, setLang } = useText(),
-    list = useResource("/api/complaints"),
+  const { t, w, lang, setLang } = useText(),
+    list = useResource("/api/complaints?stats=0"),
     existing = useResource(
       initialId ? "/api/complaints/" + encodeURIComponent(initialId) : null,
     );
@@ -68,6 +72,8 @@ export default function Assistant({ initialId, initialStarter }) {
   const text = typedText ?? (starter ? w(starter) : "");
   const detailsDialog = useRef(null);
   const historyDialog = useRef(null);
+  const previewDialog = useRef(null);
+  const [copiedPreview, setCopiedPreview] = useState(false);
   const transcript = useRef(null);
   const atLatest = useRef(true);
   const composer = useRef(null);
@@ -106,6 +112,19 @@ export default function Assistant({ initialId, initialStarter }) {
     observer.observe(log);
     return () => observer.disconnect();
   }, [hasMessages]);
+  function openPreview() {
+    if (detailsDialog.current?.open) detailsDialog.current.close();
+    setCopiedPreview(false);
+    previewDialog.current?.showModal();
+  }
+  async function copyPreview() {
+    if (!c) return;
+    try {
+      await navigator.clipboard.writeText(formatComplaintText(c, files));
+      setCopiedPreview(true);
+      setTimeout(() => setCopiedPreview(false), 2500);
+    } catch {}
+  }
   function trackTranscriptScroll({ currentTarget: log }) {
     const nearBottom = log.scrollHeight - log.clientHeight - log.scrollTop <= 32;
     atLatest.current = nearBottom;
@@ -287,13 +306,31 @@ export default function Assistant({ initialId, initialStarter }) {
           <Link className="portal-secondary" href={"/complaints/" + c.id + "/evidence"}>
             {w("manageEvidence")}
           </Link>
-          <Link className="portal-secondary" href={"/complaints/" + c.id + "/preview"}>
+          <button
+            type="button"
+            className="portal-secondary"
+            onClick={openPreview}
+          >
             {w("preview")}
-          </Link>
+          </button>
         </div>
       )}
     </>
   );
+  function openPreview() {
+    if (detailsDialog.current?.open) detailsDialog.current.close();
+    setCopiedPreview(false);
+    previewDialog.current?.showModal();
+  }
+  async function copyPreview() {
+    if (!c) return;
+    try {
+      await navigator.clipboard.writeText(formatComplaintText(c, files));
+      setCopiedPreview(true);
+      setTimeout(() => setCopiedPreview(false), 2500);
+    } catch {}
+  }
+
   return (
     <main className="conversation-workspace">
       <aside className="conversation-controls" aria-labelledby="conversation-heading">
@@ -320,10 +357,16 @@ export default function Assistant({ initialId, initialStarter }) {
               <span>{w("details")}{c && <b className="draft-percent" aria-hidden="true"> {pct}%</b>}</span>
             </button>
             {c?.answers?.description && (
-              <Link className="conversation-review" href={"/complaints/" + c.id + "/preview"}>
+              <button
+                type="button"
+                className="conversation-review"
+                onClick={openPreview}
+                aria-haspopup="dialog"
+                aria-controls="complaint-preview"
+              >
                 <FileText size={18} aria-hidden="true" />
                 <span>{w("preview")}</span>
-              </Link>
+              </button>
             )}
           </div>
         </div>
@@ -350,6 +393,57 @@ export default function Assistant({ initialId, initialStarter }) {
           </button>
         </header>
         {details}
+      </dialog>
+      <dialog
+        ref={previewDialog}
+        id="complaint-preview"
+        className="conversation-preview-dialog"
+        aria-labelledby="complaint-preview-title"
+        onClick={(e) => {
+          if (e.target === previewDialog.current) previewDialog.current.close();
+        }}
+      >
+        <header className="conversation-panel-heading">
+          <h2 id="complaint-preview-title">{w("preview")}</h2>
+          <button
+            type="button"
+            onClick={() => previewDialog.current?.close()}
+            aria-label={w("closePanel")}
+          >
+            <X size={21} aria-hidden="true" />
+          </button>
+        </header>
+        {c && (
+          <>
+            <div className="portal-actions conversation-preview-actions">
+              <button
+                type="button"
+                className="portal-secondary"
+                onClick={copyPreview}
+              >
+                {copiedPreview ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+                {copiedPreview
+                  ? t("Copied", "कॉपी हो गया", "ਕਾਪੀ ਹੋ ਗਿਆ")
+                  : t("Copy text", "टेक्स्ट कॉपी करें", "ਟੈਕਸਟ ਕਾਪੀ ਕਰੋ")}
+              </button>
+              <Link
+                className="portal-primary"
+                href={"/complaints/" + c.id + "/preview"}
+                onClick={() => previewDialog.current?.close()}
+              >
+                <ExternalLink size={16} aria-hidden="true" />
+                {t(
+                  "Open full review & submit",
+                  "पूरी समीक्षा और जमा विकल्प खोलें",
+                  "ਪੂਰੀ ਸਮੀਖਿਆ ਅਤੇ ਜਮ੍ਹਾਂ ਵਿਕਲਪ ਖੋਲ੍ਹੋ",
+                )}
+              </Link>
+            </div>
+            <div className="conversation-preview-body">
+              <Draft c={c} files={files} />
+            </div>
+          </>
+        )}
       </dialog>
 
       <div className={"conversation-body" + (starting ? " is-new" : "")}>
@@ -399,7 +493,21 @@ export default function Assistant({ initialId, initialStarter }) {
                   const mine = m.role?.toLowerCase() === "user";
                   const incoming = !mine && i === newReplyIndex;
                   const message = [UNKNOWN, SKIPPED, NOT_APPLICABLE].includes(m.text) ? label(m.text, language) : m.text;
-                  return (
+                  function openPreview() {
+    if (detailsDialog.current?.open) detailsDialog.current.close();
+    setCopiedPreview(false);
+    previewDialog.current?.showModal();
+  }
+  async function copyPreview() {
+    if (!c) return;
+    try {
+      await navigator.clipboard.writeText(formatComplaintText(c, files));
+      setCopiedPreview(true);
+      setTimeout(() => setCopiedPreview(false), 2500);
+    } catch {}
+  }
+
+  return (
                     <article key={m.id || i} className={"portal-bubble" + (mine ? " mine" : "")}>
                       <span className="sr-only">{w(mine ? "you" : "assistant")}: </span>
                       <p id={questionInChat && m === lastReply ? "current-chat-question" : undefined}>
@@ -567,13 +675,14 @@ export default function Assistant({ initialId, initialStarter }) {
                 </div>
               </form>
             ) : (
-              <Link
+              <button
+                type="button"
                 className="portal-primary"
-                href={"/complaints/" + c.id + "/preview"}
+                onClick={openPreview}
               >
                 <FileText size={18} />
                 {w("preview")}
-              </Link>
+              </button>
             )}
             {c && files.length > 0 && (
               <div className="chat-evidence-files" aria-live="polite">

@@ -66,9 +66,9 @@ export function checkEvidenceCount(files) {
   if (files.length >= maxEvidenceFiles) fail(400, "A complaint can have up to 5 evidence files.");
 }
 
-export function complaintWithEvidence(userId, id) {
+export function complaintWithEvidence(userId, id, select) {
   return db.$transaction(async (tx) => {
-    const complaint = await getComplaint(userId, id, tx);
+    const complaint = await getComplaint(userId, id, tx, select);
     return { complaint, files: await listEvidence(id, tx) };
   }, { isolationLevel: "RepeatableRead" });
 }

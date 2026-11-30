@@ -27,7 +27,7 @@ export function Auth({ register = false }) {
         const u = new URL(raw, location.origin);
         if (
           u.origin === location.origin &&
-          /^\/(assistant|complaints|dashboard|profile|editor|admin)(\/|$)/.test(
+          /^\/(assistant|complaints|dashboard|profile|editor|admin|awareness)(\/|$)/.test(
             u.pathname,
           )
         ) {

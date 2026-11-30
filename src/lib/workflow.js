@@ -85,12 +85,38 @@ export function sensitive(text) {
   );
 }
 
-// Only copy literal answers. Dates and account identifiers need an explicit label
-// because an incident description can mention several people or transactions.
+const month = String.raw`(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan\.?|Feb\.?|Mar\.?|Apr\.?|Jun\.?|Jul\.?|Aug\.?|Sept?\.?|Oct\.?|Nov\.?|Dec\.?)`;
+const day = String.raw`(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?`;
+const writtenDate = String.raw`(?:${month}[ \t]+${day}(?:,?[ \t]+\d{4})?|${day}[ \t]+${month}(?:,?[ \t]+\d{4})?|\d{4}-\d{2}-\d{2})\b(?!-\d)`;
+const currencyAmount = String.raw`(?:₹|\bINR\s+|\bRs\.?\s+)[ \t]*[\d०-९੦-੯]+(?:,[\d०-९੦-੯]+)*(?:\.[\d०-९੦-੯]{1,2})?(?![\d०-९੦-੯]|[,.][\d०-९੦-੯])`;
+const orderReferencePrefix = String.raw`\border\s*(?:#\s*|(?:id|number|no\.?)\s*[:#]?\s*)`;
+const referenceValue = String.raw`(?=[a-z0-9_/-]*\d)[a-z0-9]+(?:[-_/][a-z0-9]+)*\b`;
+const purchase = String.raw`\b(?<!\b(?:never|not|didn't|didn’t) )(?:purchased|bought|ordered|placed (?:my|the|an) order)(?: online)?(?:[ \t]+(?:an?|the|my|this)\b[^,.!?\n]{1,80}?)?`;
+const purchaseDate = String.raw`${purchase}[ \t]+on[ \t]+(${writtenDate})`;
+const incidentDate = [
+  String.raw`\b(?:the (?:issue|problem) (?:started|began)|I (?:first )?noticed (?:the )?(?:issue|problem|defect|damage))[ \t]+on[ \t]+(${writtenDate})`,
+  String.raw`\b(?:arrived|was delivered)[ \t]+on[ \t]+(${writtenDate}),?[ \t]+(?:but|and)[ \t]+[^.!?\n]{0,160}?\b(?:defective|damaged|broken|leaks?|leaking|malfunctions?|stops? (?:working|heating)|(?:did not|didn’t|does not|doesn’t) work)\b`,
+];
+const shoppingFacts = {
+  date: incidentDate.map((pattern) => new RegExp(pattern, "giu")),
+  orderDate: [new RegExp(purchaseDate, "giu")],
+  reference: [new RegExp(`${orderReferencePrefix}(${referenceValue})`, "giu")],
+  amount: [
+    new RegExp(
+      String.raw`${purchase}(?:[ \t]+on[ \t]+${writtenDate})?(?:,?[ \t]+under[ \t]+${orderReferencePrefix}${referenceValue})?,?[ \t]+for[ \t]+(${currencyAmount})`,
+      "giu",
+    ),
+  ],
+  actions: [/\b(I (?:contacted|emailed|called) [^.!?\n]{0,60}?\b(?:support|customer service|(?:the|your) (?:seller|merchant))\b[^.!?\n]{0,220})(?=[.!?\n]|$)/giu],
+  evidence: [/\bI (?:have )?(?:attached|saved|kept) ([^.!?\n]{0,60}?\b(?:invoice|receipt|photos?|screenshots?|video|emails?|messages?)\b[^.!?\n]{0,220})(?=[.!?\n]|$)/giu],
+};
+
+// Prefer labeled answers and copy only unambiguous details from prose.
 export function extractFacts(description, category) {
+  description = String(description);
   const relevant = fields(category).filter((id) => id !== "description");
   const facts = {};
-  for (const line of String(description).split(/\r?\n/)) {
+  for (const line of description.split(/\r?\n/)) {
     const match = line.match(/^\s*([^:：]{1,70})\s*[:：]\s*(.{1,300})\s*$/u);
     if (!match) continue;
     const [, prefix, value] = match;
@@ -101,12 +127,24 @@ export function extractFacts(description, category) {
     );
     if (id && !sensitive(value)) facts[id] = value.trim();
   }
+  if (category === "shopping") {
+    for (const [id, patterns] of Object.entries(shoppingFacts)) {
+      if (facts[id]) continue;
+      const values = new Set(
+        patterns.flatMap((pattern) =>
+          Array.from(description.matchAll(pattern), (match) => match[1].trim()),
+        ),
+      );
+      if (values.size === 1) {
+        const [value] = values;
+        if (!sensitive(value)) facts[id] = value;
+      }
+    }
+  }
   // Unlabelled amounts are ambiguous when more than one transaction is discussed.
   if (relevant.includes("amount") && !facts.amount) {
     const mentions = [
-      ...String(description).matchAll(
-        /(?:₹|\bINR\s+|\bRs\.?\s+)[ \t]*[\d०-९੦-੯]+(?:,[\d०-९੦-੯]+)*(?:\.[\d०-९੦-੯]{1,2})?(?![\d०-९੦-੯])/giu,
-      ),
+      ...description.matchAll(new RegExp(currencyAmount, "giu")),
     ];
     if (mentions.length === 1) {
       const mention = mentions[0];
@@ -118,7 +156,7 @@ export function extractFacts(description, category) {
     }
   }
   if (!facts.platform) {
-    const explicit = String(description).matchAll(
+    const explicit = description.matchAll(
       /(?:\b(?:on|through|via|using)\s+(WhatsApp|Instagram|Facebook|Telegram|Paytm|PhonePe|Google Pay|Amazon|Flipkart)\b)|(?:(व्हाट्सऐप|इंस्टाग्राम|फेसबुक|टेलीग्राम|पेटीएम|फोनपे|गूगल पे)\s+(?:पर|से))|(?:(ਵਟਸਐਪ|ਇੰਸਟਾਗ੍ਰਾਮ|ਫੇਸਬੁੱਕ|ਟੈਲੀਗ੍ਰਾਮ|ਪੇਟੀਐਮ|ਫੋਨਪੇ|ਗੂਗਲ ਪੇ)\s+(?:ਉੱਤੇ|ਤੇ|ਰਾਹੀਂ))/giu,
     );
     const names = new Set(

@@ -1,5 +1,6 @@
 "use client";
 
+import AdminFeed from "./AdminFeed";
 import { useState } from "react";
 import { api, Field, Notice, useText } from "./shared";
 import { roleLabelKeys } from "./words";
@@ -7,7 +8,7 @@ import { roleLabelKeys } from "./words";
 const accountsUrl = "/api/admin/accounts";
 
 export default function Admin() {
-  const { w } = useText();
+  const { w, t } = useText();
   const [account, setAccount] = useState(null);
   const [role, setRole] = useState("");
   const [busy, setBusy] = useState(false);
@@ -57,7 +58,9 @@ export default function Admin() {
 
   return (
     <main className="editorial">
-      <h1>{w("manageRoles")}</h1>
+      <h1>{t("Admin dashboard", "प्रशासक डैशबोर्ड", "ਪ੍ਰਬੰਧਕ ਡੈਸ਼ਬੋਰਡ")}</h1>
+      <AdminFeed />
+      <h2>{w("manageRoles")}</h2>
       <p>{w("roleLookupHelp")}</p>
       <form className="card stack" onSubmit={lookup}>
         <Field label={w("email")} name="email" type="email" maxLength={254} required />

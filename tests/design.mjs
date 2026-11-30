@@ -17,7 +17,7 @@ try {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route("**/api/account", (r) => r.fulfill({ json: { user: { name: "Design test", role: "MEMBER" } } }));
-    await page.route("**/api/complaints", (r) => r.fulfill({ json: { complaints: [] } }));
+    await page.route("**/api/complaints?stats=0", (r) => r.fulfill({ json: { complaints: [] } }));
     for (const path of ["/assistant", "/awareness/payment-and-investment-fraud", "/awareness", "/"]) {
       await page.goto(path);
       await page.locator("main h1").waitFor();
@@ -115,8 +115,16 @@ try {
         await page.emulateMedia({ reducedMotion: "no-preference" });
       }
       if (path.includes("payment-and")) {
-        await page.getByRole("checkbox").first().check();
-        await page.getByText("1 / 3", { exact: true }).waitFor();
+        const checklist = page.getByRole("region", { name: "Your action checklist" });
+        const boxes = checklist.getByRole("checkbox");
+        await boxes.first().check();
+        await checklist.getByRole("status").getByText("1 of 3 complete").waitFor();
+        await boxes.nth(1).check();
+        await boxes.nth(2).check();
+        await checklist.getByRole("status").getByText("3 of 3 complete").waitFor();
+        await checklist.getByRole("button", { name: "Clear checks" }).click();
+        assert.equal(await checklist.getByRole("checkbox", { checked: true }).count(), 0);
+        await checklist.getByRole("status").getByText("0 of 3 complete").waitFor();
       }
       for (const preference of ["light", "dark"]) {
         await page.emulateMedia({ colorScheme: preference });

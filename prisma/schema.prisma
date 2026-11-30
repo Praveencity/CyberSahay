@@ -17,6 +17,8 @@ model User {
   sessionVersion Int         @default(0)
   createdAt      DateTime    @default(now())
   complaints     Complaint[]
+  adminFeedPosts FeedPost[]
+  feedVotes     FeedVote[]
 }
 
 model Complaint {
@@ -32,8 +34,35 @@ model Complaint {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   evidence  EvidenceFile[]
+  feedPost  FeedPost?
 
   @@index([userId, createdAt, id])
+}
+
+model FeedPost {
+  id          Int       @id @default(autoincrement())
+  adminAuthorId String?
+  adminAuthor   User?      @relation(fields: [adminAuthorId], references: [id], onDelete: Cascade)
+  complaintId   String?    @unique
+  complaint     Complaint? @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  category    String
+  topic       String
+  sharedAt    DateTime  @default(now())
+
+  votes       FeedVote[]
+
+  @@index([category, id])
+}
+
+model FeedVote {
+  postId Int
+  userId String
+  value  Int      @db.SmallInt
+  post   FeedPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId])
 }
 
 model EvidenceFile {

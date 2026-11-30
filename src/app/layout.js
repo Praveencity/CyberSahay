@@ -2,8 +2,26 @@ import "./globals.css";
 import { Header, Footer } from "../components/Shell";
 import { LanguageProvider } from "../components/Language";
 export const metadata = {
-  title: "CyberSahay | Cybercrime Complaint Assistance",
-  description: "Prepare and review a multilingual cybercrime complaint.",
+  title: {
+    default: "CyberSahay | Cybercrime Complaint Assistance",
+    template: "%s | CyberSahay",
+  },
+  description:
+    "Independent multilingual workspace to organize cybercrime incident details, browse safety guides, and download a structured complaint PDF.",
+  applicationName: "CyberSahay",
+  openGraph: {
+    title: "CyberSahay | Cybercrime Complaint Assistance",
+    description:
+      "Prepare and review a multilingual cybercrime complaint in English, Hindi, Hinglish, or Punjabi.",
+    type: "website",
+    siteName: "CyberSahay",
+  },
+  twitter: {
+    card: "summary",
+    title: "CyberSahay | Cybercrime Complaint Assistance",
+    description:
+      "Prepare and review a multilingual cybercrime complaint in English, Hindi, Hinglish, or Punjabi.",
+  },
 };
 export default function Layout({ children }) {
   return (

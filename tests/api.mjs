@@ -153,9 +153,19 @@ try {
       );
     }
   }
-  assert.equal((await a("complaints")).stats.generated, 1);
+  const { complaint: draft } = await a("complaints", "POST", {});
+  const filtered = await a("complaints?filter=drafts");
+  assert.deepEqual(filtered.stats, { total: 2, generated: 1, drafts: 1 });
+  assert.deepEqual(filtered.complaints.map((row) => row.id), [draft.id]);
+  const history = await a("complaints?stats=0&cursor=" + draft.id);
+  assert.equal(history.status, 200);
+  assert.equal(Object.hasOwn(history, "stats"), false);
+  assert.deepEqual(history.complaints.map((row) => row.id), [complaint.id]);
+  assert.equal((await b("complaints?stats=0&cursor=" + draft.id)).status, 404);
+  assert.deepEqual((await b("complaints")).stats, { total: 0, generated: 0, drafts: 0 });
   assert.equal((await a(url, "DELETE")).status, 200);
   assert.equal((await a(url)).status, 404);
+  assert.equal((await a(url, "DELETE")).status, 404);
 
   const createEvidence = "complaints/evidence";
   assert.equal((await a(createEvidence, "POST", evidenceForm("A suspicious email.", Buffer.from("arbitrary text masquerading as a png")))).status, 415);

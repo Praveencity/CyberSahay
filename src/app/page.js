@@ -46,7 +46,7 @@ export default function Home() {
               <PhoneCall size={15} aria-hidden="true" />
               {t("Call", "कॉल करें", "ਕਾਲ ਕਰੋ")} 1930
             </a>
-            <a href="https://cybercrime.gov.in">
+            <a href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer">
               {t("Official reporting portal", "आधिकारिक रिपोर्टिंग पोर्टल", "ਅਧਿਕਾਰਤ ਰਿਪੋਰਟਿੰਗ ਪੋਰਟਲ")}
             </a>
           </div>

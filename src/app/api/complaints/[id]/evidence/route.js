@@ -13,7 +13,7 @@ import {
 import { endpoint, fail, limit, owner } from "@/lib/security";
 
 export const GET = endpoint(async (_req, ctx) => {
-  const { complaint, files } = await complaintWithEvidence((await owner()).id, (await ctx.params).id);
+  const { complaint, files } = await complaintWithEvidence((await owner()).id, (await ctx.params).id, { version: true });
   return { version: complaint.version, files };
 });
 
