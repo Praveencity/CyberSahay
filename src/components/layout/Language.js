@@ -1,52 +1,74 @@
 "use client";
-import { createContext, useContext, useEffect, useLayoutEffect, useState } from "react";
-import { flushSync } from "react-dom";
+
+import { createContext, useContext, useEffect, useState } from "react";
 import { portalLanguages } from "@/config/languages";
 import { hinglishUi } from "@/locales/hinglish-ui";
 
-const Language = createContext(null);
+const LanguageContext = createContext(null);
+
+// Read the "language" cookie safely using plain string splitting.
+function getSavedLanguage() {
+  const cookies = document.cookie.split("; ");
+  for (const entry of cookies) {
+    if (entry.startsWith("language=")) {
+      const code = entry.slice("language=".length);
+      if (Object.hasOwn(portalLanguages, code)) {
+        return code;
+      }
+    }
+  }
+  return null;
+}
+
+function saveLanguage(code) {
+  document.cookie = `language=${code}; Path=/; SameSite=Lax; Max-Age=31536000`;
+}
 
 export function LanguageProvider({ children }) {
-  const [lang, setCurrentLanguage] = useState("en");
+  const [lang, setLangState] = useState("en");
+
   useEffect(() => {
-    // Restore the browser's language preference.
-    const saved = document.cookie.match(
-      /(?:^|; )language=([^;]+)(?:;|$)/,
-    )?.[1];
-    if (Object.hasOwn(portalLanguages, saved)) {
-      setCurrentLanguage(saved);
+    const saved = getSavedLanguage();
+    if (saved) {
+      setLangState(saved);
     }
   }, []);
-  useLayoutEffect(() => {
+
+  useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  function setLang(value, onChange) {
+  function changeLanguage(value, onChange) {
     if (!Object.hasOwn(portalLanguages, value)) {
       return;
     }
-
-    function commit() {
-      onChange?.();
-      setCurrentLanguage(value);
-      document.cookie = "language=" + value + "; Path=/; SameSite=Lax; Max-Age=31536000";
+    if (onChange) {
+      onChange();
     }
-    if ((lang !== value || onChange) && document.startViewTransition &&
-        window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
-      // Capture the translated DOM before the browser starts revealing it.
-      return document.startViewTransition(() => flushSync(commit)).updateCallbackDone;
-    }
-    commit();
+    setLangState(value);
+    saveLanguage(value);
   }
 
-  function t(en, hi, pa) {
-    const translations = { hi, pa, "hi-Latn": hinglishUi[en] };
-    return translations[lang] || en;
+  function translate(en, hi, pa) {
+    if (lang === "hi") {
+      return hi;
+    }
+    if (lang === "pa") {
+      return pa;
+    }
+    if (lang === "hi-Latn") {
+      return hinglishUi[en] || en;
+    }
+    return en;
   }
+
   return (
-    <Language.Provider value={{ lang, setLang, t }}>
+    <LanguageContext.Provider value={{ lang, setLang: changeLanguage, t: translate }}>
       {children}
-    </Language.Provider>
+    </LanguageContext.Provider>
   );
 }
-export const useLanguage = () => useContext(Language);
+
+export function useLanguage() {
+  return useContext(LanguageContext);
+}

@@ -1,6 +1,6 @@
 "use client";
-import { portalLanguages } from "@/config/languages";
-import { useCallback, useEffect, useState } from "react";
+
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -16,94 +16,29 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
+import { portalLanguages } from "@/config/languages";
+import { api, loginPath } from "@/lib/api";
+import { useResource } from "@/hooks/useResource";
 import { useLanguage } from "../layout/Language";
 import { words } from "@/locales/portal";
 import "./portal.css";
 
-// Portal components use t for inline translations and w for keys in the shared dictionary.
+export { api, loginPath, useResource };
+
+// Portal components use t() for inline translations and w() for dictionary keys.
 export function useText() {
   const { lang, setLang, t } = useLanguage();
   return { lang, setLang, t, w: (key) => words(key, lang) };
 }
 
-// Include the current page in the login link so the user can return to it.
-export function loginPath() {
-  return (
-    "/login?next=" + encodeURIComponent(location.pathname + location.search)
-  );
-}
-
-// Send JSON or multipart requests and keep HTTP status codes for callers.
-export async function api(url, method = "GET", data) {
-  let response;
-  try {
-    const options = { method, cache: "no-store" };
-    if (data instanceof FormData) {
-      // The browser adds the multipart boundary when a form contains a file.
-      options.body = data;
-    } else if (data) {
-      options.headers = { "Content-Type": "application/json" };
-      options.body = JSON.stringify(data);
-    }
-    response = await fetch(url, options);
-  } catch {
-    throw Error("offline");
-  }
-  const json = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    if (response.status === 401 && url !== "/api/account") {
-      location.assign(loginPath());
-    }
-    throw Object.assign(
-      Error(typeof json.error === "string" ? json.error : "offline"),
-      { status: response.status },
-    );
-  }
-  return json;
-}
-
-// Load data for a screen and let the screen request a fresh copy.
-export function useResource(url) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
-  const [revision, setRevision] = useState(0);
-  useEffect(() => {
-    // Ignore responses from an earlier URL or a screen that has been closed.
-    let active = true;
-    setData(null);
-    setError("");
-
-    async function load() {
-      try {
-        const value = await api(url);
-        if (active) {
-          setData(value);
-        }
-      } catch (error) {
-        if (active) {
-          setError(error.message);
-        }
-      }
-    }
-    if (url) {
-      load();
-    }
-    return () => {
-      active = false;
-    };
-  }, [url, revision]);
-  return {
-    data,
-    setData,
-    error,
-    reload: useCallback(() => setRevision((i) => i + 1), []),
-  };
-}
-
-// Show the message returned by a failed request.
+// Show an error banner with an optional Retry button.
 export function Notice({ error, onRetry, retryLabel = "retry", disabled = false }) {
   const { w } = useText();
-  return error ? (
+  if (!error) {
+    return null;
+  }
+
+  return (
     <div className="portal-alert" role="alert">
       {w(error)}{" "}
       {onRetry && (
@@ -112,10 +47,10 @@ export function Notice({ error, onRetry, retryLabel = "retry", disabled = false 
         </button>
       )}
     </div>
-  ) : null;
+  );
 }
 
-// Let the user choose a supported portal language.
+// Language selector used inside complaint screens.
 export function LanguageSelect({ value, onChange, disabled }) {
   const { w } = useText();
   return (
@@ -127,18 +62,21 @@ export function LanguageSelect({ value, onChange, disabled }) {
         onChange={(e) => onChange(e.target.value)}
       >
         {Object.entries(portalLanguages).map(([id, name]) => (
-          <option key={id} value={id}>{name}</option>
+          <option key={id} value={id}>
+            {name}
+          </option>
         ))}
       </select>
     </label>
   );
 }
 
-// Show the signed-in navigation around the active screen.
+// Shared sidebar layout for signed-in workspace pages.
 export function Workspace({ children, section }) {
   const router = useRouter();
   const { w } = useText();
   const [error, setError] = useState("");
+
   const links = [
     ["overview", "/dashboard", LayoutDashboard],
     ["new", "/assistant", Plus],
@@ -150,16 +88,16 @@ export function Workspace({ children, section }) {
     ["profile", "/profile", Settings],
   ];
 
-  // End the session and return to the home page.
   async function logout() {
     try {
       await api("/api/account", "POST", { action: "logout" });
       router.replace("/");
       router.refresh();
-    } catch (e) {
-      setError(e.message);
+    } catch (err) {
+      setError(err.message);
     }
   }
+
   return (
     <main className="portal-shell">
       <aside className="portal-rail">
@@ -175,7 +113,7 @@ export function Workspace({ children, section }) {
               {w(key)}
             </Link>
           ))}
-          <button onClick={logout}>
+          <button type="button" onClick={logout}>
             <LogOut size={18} />
             {w("logout")}
           </button>
@@ -187,7 +125,7 @@ export function Workspace({ children, section }) {
   );
 }
 
-// Render a labelled input with a visibility toggle for passwords.
+// Form field wrapper with a show/hide toggle for password inputs.
 export function Field({ label, type, ...props }) {
   const { t } = useLanguage();
   const [visible, setVisible] = useState(false);
@@ -207,7 +145,7 @@ export function Field({ label, type, ...props }) {
             className="portal-password-toggle"
             aria-label={toggleLabel}
             aria-pressed={visible}
-            onClick={() => setVisible((v) => !v)}
+            onClick={() => setVisible((prev) => !prev)}
           >
             {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
           </button>

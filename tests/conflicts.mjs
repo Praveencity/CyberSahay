@@ -5,8 +5,8 @@ import { createHmac } from "node:crypto";
 import { chromium } from "playwright";
 
 function signCookie(data) {
-  const payload = Buffer.from(JSON.stringify(data)).toString("base64url");
-  const sig = createHmac("sha256", process.env.AUTH_SECRET || "dev-secret").update(payload).digest("base64url");
+  const payload = Buffer.from(JSON.stringify({ ...data, exp: Date.now() + 43200 * 1000 })).toString("base64url");
+  const sig = createHmac("sha256", process.env.AUTH_SECRET).update(payload).digest("base64url");
   return `${payload}.${sig}`;
 }
 
