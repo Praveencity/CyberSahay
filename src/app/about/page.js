@@ -1,4 +1,5 @@
-import { Information } from "../../components/Resources";
-export default function Page() {
+import { Information } from "../../components/awareness/Resources";
+
+export default function AboutPage() {
   return <Information kind="about" />;
 }

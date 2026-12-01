@@ -1,6 +1,6 @@
-import { Awareness } from "@/components/Resources";
+import { Awareness } from "@/components/awareness/Resources";
 
-export default async function Page({ searchParams }) {
+export default async function AwarenessPage({ searchParams }) {
   // The URL controls the library tab, category and requested language.
   const { group, lang, view } = await searchParams;
   return (

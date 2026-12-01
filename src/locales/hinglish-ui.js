@@ -1,3 +1,4 @@
+// LanguageProvider uses the English interface text as the lookup key for Hinglish.
 export const hinglishUi = {
   "Clear search": "Search clear karein",
   "Guide collection": "Guides ka collection",

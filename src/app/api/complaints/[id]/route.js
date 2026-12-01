@@ -1,26 +1,116 @@
 import { db } from "@/lib/db";
-import { body, endpoint, fail, owner } from "@/lib/security";
+import { current } from "@/lib/auth";
 import { changes, commit, getComplaint } from "@/lib/complaints";
 import { complaintWithEvidence } from "@/lib/evidence";
-// Load the draft and attachment metadata together for the review screen.
-export const GET = endpoint(async (_request, { params }) => {
-  const { id: userId } = await owner();
+import { generateFormalNarrative } from "@/lib/ai";
+import { getRelatedCategories } from "@/lib/workflow";
+
+// GET /api/complaints/[id] — Loads a single draft and its attached evidence files for Assistant/Review.
+export async function GET(_request, { params }) {
+  const user = await current();
+  if (!user) {
+    return Response.json(
+      { error: "Please sign in." },
+      { status: 401 },
+    );
+  }
+
   const { id: complaintId } = await params;
-  return complaintWithEvidence(userId, complaintId);
-});
-export const PATCH = endpoint(async (request, { params }) => {
-  const { id: userId } = await owner();
+  const result = await complaintWithEvidence(user.id, complaintId);
+  if (!result) {
+    return Response.json(
+      { error: "Complaint not found." },
+      { status: 404 },
+    );
+  }
+
+  return Response.json(result);
+}
+
+// PATCH /api/complaints/[id] — Saves edits from the Review form (checks draft version to avoid overwriting).
+export async function PATCH(request, { params }) {
+  const user = await current();
+  if (!user) {
+    return Response.json(
+      { error: "Please sign in." },
+      { status: 401 },
+    );
+  }
+
   const { id: complaintId } = await params;
-  const complaint = await getComplaint(userId, complaintId);
-  // Validate the edits and save them only if this draft version still matches.
-  const updatedFields = changes(await body(request), complaint);
-  return { complaint: await commit(complaint, updatedFields) };
-});
-export const DELETE = endpoint(async (_request, { params }) => {
-  const { id: userId } = await owner();
+  const complaint = await getComplaint(user.id, complaintId);
+  if (!complaint) {
+    return Response.json(
+      { error: "Complaint not found." },
+      { status: 404 },
+    );
+  }
+
+  const edits = await request.json().catch(() => null);
+  if (!edits || typeof edits !== "object" || Array.isArray(edits)) {
+    return Response.json(
+      { error: "Invalid request." },
+      { status: 400 },
+    );
+  }
+
+  const updatedFields = changes(edits, complaint);
+  if (updatedFields.error) {
+    return Response.json(
+      { error: updatedFields.error },
+      { status: updatedFields.status },
+    );
+  }
+
+  // Regenerate the formal narrative when requested or when answers changed without a manual narrative.
+  if (
+    (edits.regenerateNarrative || edits.answers !== undefined) &&
+    edits.narrative === undefined &&
+    updatedFields.data.answers?.description?.trim()
+  ) {
+    updatedFields.data.answers._narrative = await generateFormalNarrative({
+      category: updatedFields.data.category,
+      relatedCategories: getRelatedCategories(
+        updatedFields.data.answers,
+        updatedFields.data.category,
+      ),
+      answers: updatedFields.data.answers,
+      language: updatedFields.data.language,
+      createdAt: complaint.createdAt,
+    });
+  }
+
+  const updatedComplaint = await commit(complaint, updatedFields.data);
+  if (!updatedComplaint) {
+    return Response.json(
+      { error: "This draft changed. Reload before continuing." },
+      { status: 409 },
+    );
+  }
+
+  return Response.json({ complaint: updatedComplaint });
+}
+
+// DELETE /api/complaints/[id] — Deletes the draft along with its evidence and any shared feed post.
+export async function DELETE(_request, { params }) {
+  const user = await current();
+  if (!user) {
+    return Response.json(
+      { error: "Please sign in." },
+      { status: 401 },
+    );
+  }
+
   const { id: complaintId } = await params;
-  // The database removes related evidence and the shared post with the draft.
-  const { count } = await db.complaint.deleteMany({ where: { id: complaintId, userId } });
-  if (!count) fail(404, "Complaint not found.");
-  return { deleted: true };
-});
+  const { count } = await db.complaint.deleteMany({
+    where: { id: complaintId, userId: user.id },
+  });
+  if (!count) {
+    return Response.json(
+      { error: "Complaint not found." },
+      { status: 404 },
+    );
+  }
+
+  return Response.json({ deleted: true });
+}

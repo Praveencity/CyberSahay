@@ -1,12 +1,12 @@
 import { db } from "@/lib/db";
 import { notFound } from "next/navigation";
 import { guides } from "@/config/awareness";
-import { AwarenessGuide } from "@/components/Resources";
+import { AwarenessGuide } from "@/components/awareness/Resources";
 
 // Load current editor notes when the server renders the requested guide.
 export const dynamic = "force-dynamic";
 
-export default async function Page({ params, searchParams }) {
+export default async function AwarenessTopicPage({ params, searchParams }) {
   const [{ topic }, { lang: requestedLanguage }] = await Promise.all([params, searchParams]);
 
   // The guide catalog defines the valid topic slugs.
@@ -16,8 +16,9 @@ export default async function Page({ params, searchParams }) {
   const noteRows = await db.guideNote
     .findMany({ where: { topic }, select: { language: true, text: true } })
     .catch(() => []);
-  const notesByLanguage = Object.fromEntries(
-    noteRows.map(({ language, text }) => [language, text]),
-  );
+  const notesByLanguage = {};
+  for (const note of noteRows) {
+    notesByLanguage[note.language] = note.text;
+  }
   return <AwarenessGuide slug={topic} notes={notesByLanguage} requestedLanguage={requestedLanguage} />;
 }

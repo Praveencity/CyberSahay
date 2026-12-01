@@ -1,11 +1,11 @@
 import { db } from "./db";
 import { commit, getComplaint, safeAnswer } from "./complaints";
-import { fail, readBytes } from "./security";
 import { nextField } from "./workflow";
-import { evidenceFilename, evidenceMediaType } from "./evidence-format";
 import { maxEvidenceBytes, maxEvidenceFiles } from "../config/evidence";
 
-// List views need the file details. The individual download route reads the bytes.
+const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const mp4Brands = new Set(["isom", "iso2", "iso5", "iso6", "mp41", "mp42", "avc1", "M4V ", "MSNV", "dash"]);
+
 export const evidenceMetadata = {
   id: true,
   name: true,
@@ -16,29 +16,80 @@ export const evidenceMetadata = {
 
 export const evidenceOrder = [{ createdAt: "asc" }, { id: "asc" }];
 
-export async function evidenceForm(req) {
-  const type = req.headers.get("content-type");
-  if (!type?.toLowerCase().startsWith("multipart/form-data;"))
-    fail(415, "Select an image or video.");
-  // Allow space for multipart fields and boundaries as well as the file itself.
-  const payload = await readBytes(req, maxEvidenceBytes + 64 * 1024);
-  try {
-    return await new Response(payload, { headers: { "content-type": type } }).formData();
-  } catch {
-    fail(400, "Invalid evidence upload.");
+// Check the first few bytes of the uploaded file to detect its real image or video format.
+export function evidenceMediaType(bytes) {
+  if (bytes.length < 12) {
+    return null;
   }
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+  if (bytes.subarray(0, 8).equals(pngHeader)) {
+    return "image/png";
+  }
+  if (bytes.toString("latin1", 0, 4) === "RIFF" && bytes.toString("latin1", 8, 12) === "WEBP") {
+    return "image/webp";
+  }
+
+  if (bytes.toString("latin1", 4, 8) === "ftyp") {
+    const brand = bytes.toString("latin1", 8, 12);
+    if (brand === "qt  ") {
+      return "video/quicktime";
+    }
+    if (mp4Brands.has(brand)) {
+      return "video/mp4";
+    }
+  }
+
+  const isWebmHeader = bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
+  if (isWebmHeader && bytes.subarray(4, 128).includes("webm")) {
+    return "video/webm";
+  }
+
+  return null;
 }
 
+// Keep only the file name (no folder path) and limit its length.
+export function evidenceFilename(original) {
+  const base = original.split(/[\\/]/).pop() || "";
+  const cleaned = [...base]
+    .filter((ch) => {
+      const code = ch.charCodeAt(0);
+      return code >= 32 && code !== 127;
+    })
+    .join("")
+    .trim()
+    .slice(0, 180);
+  return cleaned || "evidence";
+}
+
+// Validate the file and prepare the fields saved with its bytes.
 export async function uploadedEvidence(form) {
   const file = form.get("file");
-  if (!(file instanceof File) || !file.size) fail(400, "Select an image or video.");
-  if (file.size > maxEvidenceBytes) fail(413, "Each file must be 10 MB or smaller.");
-  const note = safeAnswer(form.get("note") ?? "");
+  if (!(file instanceof File) || !file.size) {
+    return { error: "Select an image or video.", status: 400 };
+  }
+  if (file.size > maxEvidenceBytes) {
+    return { error: "Each file must be 10 MB or smaller.", status: 413 };
+  }
+  const checkedNote = safeAnswer(form.get("note") ?? "");
+  if (checkedNote.error) {
+    return checkedNote;
+  }
   const bytes = Buffer.from(await file.arrayBuffer());
-  // Detect the format from the file bytes. The browser supplies its own MIME label.
   const mediaType = evidenceMediaType(bytes);
-  if (!mediaType) fail(415, "Use a JPG, PNG, WebP, MP4, MOV or WebM file.");
-  return { name: evidenceFilename(file.name), mediaType, size: bytes.length, note, bytes };
+  if (!mediaType) {
+    return { error: "Use a JPG, PNG, WebP, MP4, MOV or WebM file.", status: 415 };
+  }
+  return {
+    file: {
+      name: evidenceFilename(file.name),
+      mediaType,
+      size: bytes.length,
+      note: checkedNote.text,
+      bytes,
+    },
+  };
 }
 
 export function listEvidence(complaintId, client = db) {
@@ -50,32 +101,30 @@ export function listEvidence(complaintId, client = db) {
 }
 
 export async function checkStorage(client, userId, bytes) {
-  // Serialize quota checks for this account while the upload transaction runs.
-  const users = await client.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
-  if (!users.length) fail(401, "Please sign in.");
-  // Ask PostgreSQL for the total stored bytes without retrieving the attachments.
   const { _sum } = await client.evidenceFile.aggregate({
     where: { complaint: { userId } },
     _sum: { size: true },
   });
-  if ((_sum.size || 0) + bytes > 100 * 1024 * 1024)
-    fail(413, "Evidence storage is full. Remove a file before uploading.");
+  if ((_sum.size || 0) + bytes > 100 * 1024 * 1024) {
+    return { error: "Evidence storage is full. Remove a file before uploading.", status: 413 };
+  }
+  return null;
 }
 
-// Changing an attachment makes any previously generated document out of date.
 export function reviseEvidenceDraft(client, complaint) {
   const status = nextField(complaint.category, complaint.answers) ? "IN_PROGRESS" : "DRAFT_READY";
   return commit(complaint, { status }, client);
 }
 
-export function checkEvidenceCount(files) {
-  if (files.length >= maxEvidenceFiles) fail(400, "A complaint can have up to 5 evidence files.");
+export function hasMaxEvidence(files) {
+  return files.length >= maxEvidenceFiles;
 }
 
-export function complaintWithEvidence(userId, id, select) {
-  // Read the draft and file list from the same database snapshot.
-  return db.$transaction(async (tx) => {
-    const complaint = await getComplaint(userId, id, tx, select);
-    return { complaint, files: await listEvidence(id, tx) };
-  }, { isolationLevel: "RepeatableRead" });
+export async function complaintWithEvidence(userId, id, select) {
+  const complaint = await getComplaint(userId, id, db, select);
+  if (!complaint) {
+    return null;
+  }
+  const files = await listEvidence(id, db);
+  return { complaint, files };
 }

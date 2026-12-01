@@ -7,6 +7,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// The session cookie identifies this account. Changing sessionVersion invalidates older logins.
 model User {
   id             String      @id @default(cuid())
   email          String      @unique
@@ -21,6 +22,7 @@ model User {
   feedVotes     FeedVote[]
 }
 
+// Each draft belongs to one user. Answers store field values and messages store the chat history.
 model Complaint {
   id        String   @id @default(cuid())
   userId    String
@@ -40,6 +42,7 @@ model Complaint {
   @@index([userId, createdAt, id])
 }
 
+// A member shares a summary of a complaint. An admin can also publish a standalone post.
 model FeedPost {
   id          Int       @id @default(autoincrement())
   adminAuthorId String?
@@ -67,6 +70,7 @@ model FeedVote {
   @@index([userId])
 }
 
+// The attachment bytes and their display details belong to the same complaint.
 model EvidenceFile {
   id          String    @id @default(cuid())
   complaintId String
@@ -81,6 +85,7 @@ model EvidenceFile {
   @@index([complaintId, createdAt, id])
 }
 
+// Each row counts requests for one action during a fixed time window.
 model RateBucket {
   id        String   @id
   hits      Int      @default(1)

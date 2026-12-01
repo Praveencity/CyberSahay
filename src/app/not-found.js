@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useLanguage } from "@/components/Language";
+import { useLanguage } from "@/components/layout/Language";
 
+// Next.js also shows this page when a guide route calls notFound() for an unknown topic.
 export default function NotFound() {
   const { t } = useLanguage();
   return (

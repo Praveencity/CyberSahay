@@ -1,6 +1,6 @@
 import "./globals.css";
-import { Header, Footer } from "../components/Shell";
-import { LanguageProvider } from "../components/Language";
+import { Header, Footer } from "../components/layout/Shell";
+import { LanguageProvider } from "../components/layout/Language";
 
 // Default metadata applies across the app. Pages can supply their own titles.
 export const metadata = {

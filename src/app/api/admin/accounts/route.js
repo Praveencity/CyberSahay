@@ -1,41 +1,87 @@
 import { db } from "@/lib/db";
-import { body, emailAddress, endpoint, fail, limit, owner, string } from "@/lib/security";
+import { current, validEmail } from "@/lib/auth";
 
-// The Admin page manages Member and Editor accounts.
+// POST & PATCH /api/admin/accounts — Used by the Admin dashboard to look up members/editors and change roles.
 const managedRoles = ["MEMBER", "EDITOR"];
 
-// Require a signed-in account, then check its current database role.
-async function requireAdmin() {
-  const user = await owner();
-  if (user.role !== "ADMIN") fail(403, "Admin access required.");
-  await limit("manage-roles:" + user.id, 60, 600);
-}
+export async function POST(request) {
+  const user = await current();
+  if (!user) {
+    return Response.json(
+      { error: "Please sign in." },
+      { status: 401 },
+    );
+  }
+  if (user.role !== "ADMIN") {
+    return Response.json(
+      { error: "Admin access required." },
+      { status: 403 },
+    );
+  }
 
-// Look up an account by its exact registered email.
-export const POST = endpoint(async (request) => {
-  await requireAdmin();
-  const { email } = await body(request);
+  const data = await request.json().catch(() => null);
+  const email = validEmail(data?.email);
+  if (!email) {
+    return Response.json(
+      { error: "Invalid email address." },
+      { status: 400 },
+    );
+  }
+
   const account = await db.user.findUnique({
-    where: { email: emailAddress(email), role: { in: managedRoles } },
-    // Return the fields needed by the Admin form and exclude credentials.
+    where: { email, role: { in: managedRoles } },
     select: { id: true, name: true, email: true, role: true },
   });
-  if (!account) fail(404, "No member or editor found for this email.");
-  return { account };
-});
+  if (!account) {
+    return Response.json(
+      { error: "No member or editor found for this email." },
+      { status: 404 },
+    );
+  }
 
-export const PATCH = endpoint(async (request) => {
-  await requireAdmin();
-  // The form sends the role it loaded and the new role the Admin selected.
-  const { id, currentRole, role } = await body(request);
-  if (!managedRoles.includes(currentRole) || !managedRoles.includes(role))
-    fail(400, "Choose Member or Guide editor.");
-  // Compare with the role shown in the form to avoid overwriting a newer change.
+  return Response.json({ account });
+}
+
+export async function PATCH(request) {
+  const user = await current();
+  if (!user) {
+    return Response.json(
+      { error: "Please sign in." },
+      { status: 401 },
+    );
+  }
+  if (user.role !== "ADMIN") {
+    return Response.json(
+      { error: "Admin access required." },
+      { status: 403 },
+    );
+  }
+
+  const data = await request.json().catch(() => null);
+  if (!data || !managedRoles.includes(data.currentRole) || !managedRoles.includes(data.role)) {
+    return Response.json(
+      { error: "Choose Member or Guide editor." },
+      { status: 400 },
+    );
+  }
+
+  if (typeof data.id !== "string" || !data.id.trim() || data.id.length > 100) {
+    return Response.json(
+      { error: "Invalid field." },
+      { status: 400 },
+    );
+  }
+
   const { count } = await db.user.updateMany({
-    where: { id: string(id, 1, 100), role: currentRole },
-    data: { role },
+    where: { id: data.id.trim(), role: data.currentRole },
+    data: { role: data.role },
   });
-  // A unique ID can match at most one row. Zero matches means the form needs to reload.
-  if (!count) fail(409, "Account access changed. Look up the account again.");
-  return { role };
-});
+  if (!count) {
+    return Response.json(
+      { error: "Account access changed. Look up the account again." },
+      { status: 409 },
+    );
+  }
+
+  return Response.json({ role: data.role });
+}

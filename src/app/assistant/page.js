@@ -1,7 +1,7 @@
-import Assistant from "../../components/portal/Assistant";
-import { starters } from "../../components/portal/starters";
+import Assistant from "../../components/complaints/Assistant";
+import { starters } from "@/config/starters";
 
-export default async function Page({ searchParams }) {
+export default async function AssistantPage({ searchParams }) {
   const { id, starter } = await searchParams;
   const initialId = typeof id === "string" && id ? id : null;
   // Resuming an existing draft takes precedence over a starter prompt.

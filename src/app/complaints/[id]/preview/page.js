@@ -1,4 +1,6 @@
-import Review from "../../../../components/portal/Review";
-export default async function Page({ params }) {
-  return <Review id={(await params).id} preview />;
+import Review from "../../../../components/complaints/Review";
+
+export default async function ComplaintPreviewPage({ params }) {
+  const { id } = await params;
+  return <Review id={id} preview />;
 }

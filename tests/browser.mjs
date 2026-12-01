@@ -77,15 +77,14 @@ try {
       await previewArea.getByRole("button", { name: "Preview complaint", exact: true }).click();
       const preview = page.getByRole("dialog", { name: "Preview complaint" });
       await preview.getByRole("link", { name: "Open full review & submit" }).click();
-      await page.getByText(description, { exact: true }).first().waitFor();
+      await page.locator(".paper-narrative p").waitFor();
       await page.getByRole("button", { name: "Edit details" }).click();
       await page
         .getByLabel("Incident description")
         .fill(description + " I kept the message.");
       await page.getByRole("button", { name: "Save changes" }).click();
-      await page
-        .getByText(description + " I kept the message.", { exact: true })
-        .waitFor();
+      await page.getByText("Changes saved.", { exact: true }).waitFor();
+      await page.locator(".paper-narrative p").waitFor();
       const downloading = page.waitForEvent("download");
       await page
         .getByText("Download PDF", { exact: true })

@@ -1,5 +1,5 @@
-import Evidence from "@/components/portal/Evidence";
+import Evidence from "@/components/complaints/Evidence";
 
-export default function Page() {
+export default function ComplaintsEvidencePage() {
   return <Evidence />;
 }

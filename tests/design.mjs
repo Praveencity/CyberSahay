@@ -1,9 +1,15 @@
 // Run against the local dev server: node --env-file=.env tests/design.mjs
 // Synthetic account and complaint responses; no database writes.
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
-import { sealData } from "iron-session";
+
+function signCookie(data) {
+  const payload = Buffer.from(JSON.stringify(data)).toString("base64url");
+  const sig = createHmac("sha256", process.env.AUTH_SECRET || "dev-secret").update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+}
 
 const baseURL = process.env.TEST_BASE_URL || "http://localhost:3000";
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
@@ -11,7 +17,7 @@ await mkdir("/tmp/cybersahay-design", { recursive: true });
 try {
   for (const width of [1440, 390]) {
     const context = await browser.newContext({ baseURL, viewport: { width, height: 900 }, colorScheme: "light" });
-    await context.addCookies([{ name: "portal_session", url: baseURL, value: await sealData({ uid: "design-test", version: 0 }, { password: process.env.AUTH_SECRET, ttl: 43200 }) }]);
+    await context.addCookies([{ name: "portal_session", url: baseURL, value: signCookie({ uid: "design-test", version: 0 }) }]);
     await context.addInitScript(() => localStorage.setItem("theme", "dark"));
     const page = await context.newPage();
     const errors = [];

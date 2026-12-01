@@ -1,3 +1,4 @@
+// The complaint field IDs connect these labels and interview questions to the workflow.
 const en = {
   labels: {
     payment: "UPI / online payment fraud",

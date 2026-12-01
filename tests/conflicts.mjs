@@ -1,8 +1,14 @@
 // Local browser regression with synthetic API responses; no database writes.
 // Run: node --env-file=.env tests/conflicts.mjs (against npm run dev).
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { chromium } from "playwright";
-import { sealData } from "iron-session";
+
+function signCookie(data) {
+  const payload = Buffer.from(JSON.stringify(data)).toString("base64url");
+  const sig = createHmac("sha256", process.env.AUTH_SECRET || "dev-secret").update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+}
 
 const baseURL = process.env.TEST_BASE_URL || "http://localhost:3000";
 const browser = await chromium.launch({
@@ -12,10 +18,7 @@ try {
   const context = await browser.newContext({ baseURL });
   await context.addCookies([{
     name: "portal_session",
-    value: await sealData({ uid: "conflict-test", version: 0 }, {
-      password: process.env.AUTH_SECRET,
-      ttl: 43200,
-    }),
+    value: signCookie({ uid: "conflict-test", version: 0 }),
     url: baseURL,
   }]);
   const page = await context.newPage();
@@ -82,12 +85,12 @@ try {
   assert.equal(await save.isDisabled(), true);
   assert.equal(await page.getByLabel("Incident description").inputValue(), "Unsaved local change");
   await reload.click();
-  await page.getByText("Updated in another tab.", { exact: true }).waitFor();
+  await page.locator(".paper-narrative").getByText("Updated in another tab.").waitFor();
   await page.getByRole("button", { name: "Edit details" }).click();
   await page.getByLabel("Incident description").fill("Reviewed and updated");
   rejectSave = false;
   await save.click();
-  await page.getByText("Reviewed and updated", { exact: true }).waitFor();
+  await page.locator(".paper-narrative").getByText("Reviewed and updated").waitFor();
   assert.equal(saved.version, 4);
   assert.deepEqual(runtimeErrors, []);
   console.log("Passed chat and review conflict recovery, including a failed reload.");

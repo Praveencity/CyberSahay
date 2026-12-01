@@ -1,4 +1,5 @@
-import Listing from "../../components/portal/Listing";
-export default function Page() {
+import Listing from "../../components/complaints/Listing";
+
+export default function DashboardPage() {
   return <Listing overview />;
 }

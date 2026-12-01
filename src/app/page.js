@@ -3,13 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { BookOpen, ClipboardCheck, Download, FileText, History, MessageSquareText, PhoneCall } from "lucide-react";
-import { groups } from "@/components/guideGroups";
-import { useLanguage } from "@/components/Language";
-import { useScrollReveal } from "@/components/useScrollReveal";
-import { starters } from "@/components/portal/starters";
-import { words } from "@/components/portal/words";
-import { guideCopy } from "@/config/awareness-language";
+import { useLanguage } from "@/components/layout/Language";
+import { useScrollReveal } from "@/hooks/useScrollReveal";
+import { starters } from "@/config/starters";
+import { words } from "@/locales/portal";
+import { guideCopy } from "@/config/awareness/languages";
 import { guideGroups } from "@/config/awareness";
+import { groups } from "@/config/awareness/groups";
 
 const featuredGuides = ["qr-refund", "impersonation", "account-recovery"];
 const complaintSteps = [

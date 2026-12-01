@@ -1,114 +1,209 @@
 import { db } from "@/lib/db";
 import {
-  body,
+  clearSession,
   current,
-  emailAddress,
-  endpoint,
-  fail,
   hash,
-  language,
-  limit,
   matches,
-  owner,
   publicFields,
-  session,
-  string,
-} from "@/lib/security";
-export const GET = endpoint(async () => ({ user: await current() }));
-function passwordValue(value, creating = false) {
-  if (
-    typeof value !== "string" ||
-    value.length > 256 ||
-    value.length < (creating ? 12 : 1)
-  )
-    fail(400, "Use a password of 12 to 256 characters.");
-  return value;
+  setSession,
+  validEmail,
+  validLanguage,
+} from "@/lib/auth";
+
+// Account API used by Header, Login, Register, and Profile forms.
+// GET returns the currently signed-in user (or null).
+export async function GET() {
+  const user = await current();
+  return Response.json({ user });
 }
-export const POST = endpoint(async (req) => {
-  const data = await body(req);
-  const activeSession = await session();
+
+// POST dispatches account actions: "login", "register", "logout", "update", "password", "clear", "delete".
+export async function POST(request) {
+  const data = await request.json().catch(() => null);
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return Response.json(
+      { error: "Invalid request." },
+      { status: 400 },
+    );
+  }
+
   if (data.action === "logout") {
-    activeSession.destroy();
-    return { user: null };
+    await clearSession();
+    return Response.json({ user: null });
   }
-  // Registration and sign-in can run before a session has been established.
-  if (["register", "login"].includes(data.action)) {
-    const email = emailAddress(data.email);
-    await limit("auth:" + email, 12, 900);
-    await limit("auth-global", 600, 60);
-    const password = passwordValue(data.password, data.action === "register");
-    let user;
-    if (data.action === "register") {
-      const name = string(data.name, 1, 100);
-      try {
-        user = await db.user.create({
-          data: {
-            email,
-            name,
-            passwordHash: await hash(password),
-            language: language(data.language || "en"),
-          },
-        });
-      } catch (e) {
-        if (e.code === "P2002")
-          fail(409, "An account already exists for this email.");
-        throw e;
-      }
-    } else {
-      user = await db.user.findUnique({ where: { email } });
-      const ok = await matches(
-        password,
-        user?.passwordHash || "dummy." + "00".repeat(64),
+
+  if (data.action !== "register" && data.action !== "login") {
+    return updateAccount(data);
+  }
+
+  const email = validEmail(data.email);
+  if (!email) {
+    return Response.json(
+      { error: "Invalid email address." },
+      { status: 400 },
+    );
+  }
+
+  let user;
+  if (data.action === "register") {
+    if (typeof data.password !== "string" || data.password.length < 12 || data.password.length > 256) {
+      return Response.json(
+        { error: "Use a password of 12 to 256 characters." },
+        { status: 400 },
       );
-      if (!user || !ok) fail(401, "Invalid email or password.");
-      if (data.adminLogin === true && user.role !== "ADMIN")
-        fail(403, "This account does not have Admin access.");
     }
-    activeSession.uid = user.id;
-    activeSession.version = user.sessionVersion;
-    await activeSession.save();
-    return {
-      user: Object.fromEntries(
-        Object.keys(publicFields).map((k) => [k, user[k]]),
-      ),
-    };
+
+    const name = typeof data.name === "string" ? data.name.trim() : "";
+    if (!name || data.name.length > 100) {
+      return Response.json(
+        { error: "Invalid field." },
+        { status: 400 },
+      );
+    }
+
+    const lang = data.language || "en";
+    if (!validLanguage(lang)) {
+      return Response.json(
+        { error: "Invalid language." },
+        { status: 400 },
+      );
+    }
+
+    try {
+      user = await db.user.create({
+        data: {
+          email,
+          name,
+          passwordHash: await hash(data.password),
+          language: lang,
+        },
+      });
+    } catch (error) {
+      if (error.code === "P2002") {
+        return Response.json(
+          { error: "An account already exists for this email." },
+          { status: 409 },
+        );
+      }
+      throw error;
+    }
+  } else {
+    if (typeof data.password !== "string" || data.password.length < 1 || data.password.length > 256) {
+      return Response.json(
+        { error: "Use a password of 12 to 256 characters." },
+        { status: 400 },
+      );
+    }
+
+    user = await db.user.findUnique({ where: { email } });
+    if (!user || !(await matches(data.password, user.passwordHash))) {
+      return Response.json(
+        { error: "Invalid email or password." },
+        { status: 401 },
+      );
+    }
+
+    if (data.adminLogin === true && user.role !== "ADMIN") {
+      return Response.json(
+        { error: "This account does not have Admin access." },
+        { status: 403 },
+      );
+    }
   }
-  const user = await owner();
-  await limit("account:" + user.id, 40, 600);
-  if (data.action === "update")
-    return {
-      user: await db.user.update({
-        where: { id: user.id },
-        data: { name: string(data.name, 1, 100), language: language(data.language) },
-        select: publicFields,
-      }),
-    };
-  if (!["clear", "delete", "password"].includes(data.action))
-    fail(400, "Unknown action.");
-  const record = await db.user.findUniqueOrThrow({ where: { id: user.id } });
-  // Destructive and password actions require the current password.
-  if (!(await matches(passwordValue(data.password), record.passwordHash)))
-    fail(403, "Incorrect current password.");
-  if (data.action === "delete") {
-    await db.user.delete({
-      where: { id: user.id, sessionVersion: record.sessionVersion },
+
+  await setSession(user.id, user.sessionVersion);
+  return Response.json({
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      language: user.language,
+    },
+  });
+}
+
+async function updateAccount(data) {
+  const user = await current();
+  if (!user) {
+    return Response.json(
+      { error: "Please sign in." },
+      { status: 401 },
+    );
+  }
+
+  if (data.action === "update") {
+    const name = typeof data.name === "string" ? data.name.trim() : "";
+    if (!name || data.name.length > 100) {
+      return Response.json(
+        { error: "Invalid field." },
+        { status: 400 },
+      );
+    }
+
+    if (!validLanguage(data.language)) {
+      return Response.json(
+        { error: "Invalid language." },
+        { status: 400 },
+      );
+    }
+
+    const updatedUser = await db.user.update({
+      where: { id: user.id },
+      data: { name, language: data.language },
+      select: publicFields,
     });
-    activeSession.destroy();
-    return { user: null };
+    return Response.json({ user: updatedUser });
   }
+
+  if (!["clear", "delete", "password"].includes(data.action)) {
+    return Response.json(
+      { error: "Unknown action." },
+      { status: 400 },
+    );
+  }
+
+  if (typeof data.password !== "string" || data.password.length < 1 || data.password.length > 256) {
+    return Response.json(
+      { error: "Use a password of 12 to 256 characters." },
+      { status: 400 },
+    );
+  }
+
+  const record = await db.user.findUniqueOrThrow({ where: { id: user.id } });
+  const passwordMatches = await matches(data.password, record.passwordHash);
+  if (!passwordMatches) {
+    return Response.json(
+      { error: "Incorrect current password." },
+      { status: 403 },
+    );
+  }
+
   if (data.action === "clear") {
     await db.complaint.deleteMany({ where: { userId: user.id } });
-    return { user };
+    return Response.json({ user });
   }
-  const updated = await db.user.update({
-    where: { id: user.id, sessionVersion: record.sessionVersion },
+
+  if (data.action === "delete") {
+    await db.user.delete({ where: { id: user.id } });
+    await clearSession();
+    return Response.json({ user: null });
+  }
+
+  if (typeof data.newPassword !== "string" || data.newPassword.length < 12 || data.newPassword.length > 256) {
+    return Response.json(
+      { error: "Use a password of 12 to 256 characters." },
+      { status: 400 },
+    );
+  }
+
+  const updatedUser = await db.user.update({
+    where: { id: user.id },
     data: {
-      passwordHash: await hash(passwordValue(data.newPassword, true)),
-      // Old cookies stop matching after the password changes.
+      passwordHash: await hash(data.newPassword),
       sessionVersion: { increment: 1 },
     },
   });
-  activeSession.version = updated.sessionVersion;
-  await activeSession.save();
-  return { user };
-});
+  await setSession(user.id, updatedUser.sessionVersion);
+  return Response.json({ user });
+}

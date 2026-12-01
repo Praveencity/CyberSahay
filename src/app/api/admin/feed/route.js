@@ -1,19 +1,50 @@
 import { db } from "@/lib/db";
-import { body, endpoint, fail, limit, owner, string } from "@/lib/security";
+import { current } from "@/lib/auth";
 import { categories, sensitive } from "@/lib/workflow";
 
-export const POST = endpoint(async (request) => {
-  // Publishing requires the current database role.
-  const user = await owner();
-  if (user.role !== "ADMIN") fail(403, "Admin access required.");
-  await limit("admin-feed:" + user.id, 30, 600);
-  const { category, topic: submittedTopic } = await body(request);
-  if (!categories.includes(category)) fail(400, "Choose a complaint type.");
-  const topic = string(submittedTopic, 1, 1200, "Enter a post of up to 1,200 characters.");
-  // Screen the text before it becomes public.
-  if (sensitive(topic)) fail(400, "Remove credentials or card details before publishing.");
-  return db.feedPost.create({
+// POST /api/admin/feed — Used by the AdminFeed form to publish an awareness post to the community feed.
+export async function POST(request) {
+  const user = await current();
+  if (!user) {
+    return Response.json(
+      { error: "Please sign in." },
+      { status: 401 },
+    );
+  }
+  if (user.role !== "ADMIN") {
+    return Response.json(
+      { error: "Admin access required." },
+      { status: 403 },
+    );
+  }
+
+  const data = await request.json().catch(() => null);
+  const category = data?.category;
+  if (!categories.includes(category)) {
+    return Response.json(
+      { error: "Choose a complaint type." },
+      { status: 400 },
+    );
+  }
+
+  const topic = typeof data?.topic === "string" ? data.topic.trim() : "";
+  if (!topic || data.topic.length > 1200) {
+    return Response.json(
+      { error: "Enter a post of up to 1,200 characters." },
+      { status: 400 },
+    );
+  }
+
+  if (sensitive(topic)) {
+    return Response.json(
+      { error: "Remove credentials or card details before publishing." },
+      { status: 400 },
+    );
+  }
+
+  const post = await db.feedPost.create({
     data: { adminAuthorId: user.id, category, topic },
     select: { id: true },
   });
-});
+  return Response.json(post);
+}

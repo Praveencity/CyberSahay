@@ -1,60 +1,85 @@
 import { db } from "@/lib/db";
-import { checkVersion, getComplaint } from "@/lib/complaints";
+import { getComplaint } from "@/lib/complaints";
 import { listEvidence, reviseEvidenceDraft } from "@/lib/evidence";
-import { body, endpoint, fail, owner } from "@/lib/security";
+import { current } from "@/lib/auth";
 
-// endpoint() handles API errors and checks the request origin for writes.
-export const GET = endpoint(async (_request, { params }) => {
-  const { id: userId } = await owner();
+// GET & DELETE /api/complaints/[id]/evidence/[fileId] — Downloads or removes a single attached file.
+export async function GET(_request, { params }) {
+  const user = await current();
+  if (!user) {
+    return Response.json(
+      { error: "Please sign in." },
+      { status: 401 },
+    );
+  }
+
   const { id: complaintId, fileId } = await params;
-
-  // Look up the file only within the signed-in user's complaint.
   const file = await db.evidenceFile.findFirst({
-    where: { id: fileId, complaintId, complaint: { userId } },
+    where: { id: fileId, complaintId, complaint: { userId: user.id } },
     select: { name: true, mediaType: true, bytes: true, size: true },
   });
-  if (!file) fail(404, "Evidence file not found.");
+  if (!file) {
+    return Response.json(
+      { error: "Evidence file not found." },
+      { status: 404 },
+    );
+  }
 
-  // The download header requires escaping these characters as well.
-  const filename = encodeURIComponent(file.name).replace(
-    /['()*]/g,
-    (character) => `%${character.charCodeAt(0).toString(16)}`,
-  );
+  const filename = encodeURIComponent(file.name);
 
-  // Send the original bytes as a private download with content protections.
   return new Response(file.bytes, {
     headers: {
       "Content-Type": file.mediaType,
       "Content-Length": String(file.size),
-      // Ask the browser to download the file and preserve Unicode in the suggested name.
       "Content-Disposition": "attachment; filename*=UTF-8''" + filename,
-      // Keep this user’s evidence out of the browser and shared HTTP caches.
-      "Cache-Control": "private, no-store",
-      "Content-Security-Policy": "default-src 'none'; sandbox",
-      // Ask the browser to use the declared media type.
-      "X-Content-Type-Options": "nosniff",
     },
   });
-});
+}
 
-export const DELETE = endpoint(async (request, { params }) => {
-  const { id: userId } = await owner();
+export async function DELETE(request, { params }) {
+  const user = await current();
+  if (!user) {
+    return Response.json(
+      { error: "Please sign in." },
+      { status: 401 },
+    );
+  }
+
   const { id: complaintId, fileId } = await params;
-  const complaint = await getComplaint(userId, complaintId);
+  const complaint = await getComplaint(user.id, complaintId);
+  if (!complaint) {
+    return Response.json(
+      { error: "Complaint not found." },
+      { status: 404 },
+    );
+  }
 
-  // Reject the delete if the browser is working with an older draft version.
-  const data = await body(request);
-  checkVersion(data, complaint);
+  const data = await request.json().catch(() => null);
+  if (data?.version !== complaint.version) {
+    return Response.json(
+      { error: "This draft changed. Reload before continuing." },
+      { status: 409 },
+    );
+  }
 
-  // Roll back the draft revision if the evidence deletion fails.
-  return db.$transaction(async (tx) => {
-    const { version } = await reviseEvidenceDraft(tx, complaint);
-    const { count } = await tx.evidenceFile.deleteMany({
-      where: { id: fileId, complaintId },
-    });
-    if (!count) fail(404, "Evidence file not found.");
+  const updated = await reviseEvidenceDraft(db, complaint);
+  if (!updated) {
+    return Response.json(
+      { error: "This draft changed. Reload before continuing." },
+      { status: 409 },
+    );
+  }
 
-    const files = await listEvidence(complaintId, tx);
-    return { version, files };
+  const { count } = await db.evidenceFile.deleteMany({
+    where: { id: fileId, complaintId },
   });
-});
+  if (!count) {
+    return Response.json(
+      { error: "Evidence file not found." },
+      { status: 404 },
+    );
+  }
+
+  const files = await listEvidence(complaintId, db);
+  return Response.json({ version: updated.version, files });
+}

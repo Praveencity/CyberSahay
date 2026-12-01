@@ -1,26 +1,75 @@
-import { endpoint, fail, limit, owner } from "@/lib/security";
+import { current } from "@/lib/auth";
 import { commit } from "@/lib/complaints";
 import { complaintWithEvidence } from "@/lib/evidence";
 import { generatePdf } from "@/lib/pdf";
-async function download(req, ctx) {
-  if (req.headers.get("sec-fetch-site") === "cross-site")
-    fail(403, "Invalid request origin.");
-  const { id: userId } = await owner();
-  const { id: complaintId } = await ctx.params;
-  const { complaint, files } = await complaintWithEvidence(userId, complaintId);
-  if (!complaint.answers.description) fail(400, "Describe the incident first.");
-  await limit("pdf:" + userId, 12, 300);
-  const pdf = await generatePdf(complaint, files);
-  // POST records the generated status. GET returns the existing draft as a PDF.
-  if (req.method === "POST" && complaint.status !== "DOCUMENT_GENERATED")
-    await commit(complaint, { status: "DOCUMENT_GENERATED" });
+import { generateFormalNarrative } from "@/lib/ai";
+import { getRelatedCategories } from "@/lib/workflow";
+
+// GET & POST /api/complaints/[id]/pdf (POST also used via /generate).
+// Ensures a formal narrative exists, renders the complaint + evidence list to PDF,
+// and marks the draft as DOCUMENT_GENERATED on POST.
+async function download(request, context) {
+  const user = await current();
+  if (!user) {
+    return Response.json(
+      { error: "Please sign in." },
+      { status: 401 },
+    );
+  }
+
+  const { id: complaintId } = await context.params;
+  const result = await complaintWithEvidence(user.id, complaintId);
+  if (!result) {
+    return Response.json(
+      { error: "Complaint not found." },
+      { status: 404 },
+    );
+  }
+
+  const { complaint, files } = result;
+  if (!complaint.answers.description) {
+    return Response.json(
+      { error: "Describe the incident first." },
+      { status: 400 },
+    );
+  }
+
+  let complaintForPdf = complaint;
+  if (!complaint.answers._narrative) {
+    const formalNarrative = await generateFormalNarrative({
+      category: complaint.category,
+      relatedCategories: getRelatedCategories(complaint.answers, complaint.category),
+      answers: complaint.answers,
+      language: complaint.language,
+      createdAt: complaint.createdAt,
+    });
+    complaintForPdf = {
+      ...complaint,
+      answers: { ...complaint.answers, _narrative: formalNarrative },
+    };
+  }
+
+  const pdf = await generatePdf(complaintForPdf, files);
+
+  if (request.method === "POST") {
+    const updates = {};
+    if (complaint.status !== "DOCUMENT_GENERATED") {
+      updates.status = "DOCUMENT_GENERATED";
+    }
+    if (!complaint.answers._narrative && complaintForPdf.answers._narrative) {
+      updates.answers = complaintForPdf.answers;
+    }
+    if (Object.keys(updates).length > 0) {
+      await commit(complaint, updates);
+    }
+  }
+
   return new Response(pdf, {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": 'attachment; filename="complaint-draft.pdf"',
-      "Cache-Control": "private, no-store",
     },
   });
 }
-export const GET = endpoint(download);
-export const POST = endpoint(download);
+
+export { download as GET, download as POST };

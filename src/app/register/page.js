@@ -1,4 +1,5 @@
-import { Auth } from "../../components/portal/Account";
-export default function Page() {
+import { Auth } from "../../components/account/Account";
+
+export default function RegisterPage() {
   return <Auth register />;
 }

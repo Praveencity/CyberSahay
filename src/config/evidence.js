@@ -15,9 +15,10 @@ export function clipboardImage(data) {
   if (!files.length) return null;
   if (files.length > 1) return { error: "onePaste" };
   const [file] = files;
-  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) &&
-      (file.type || !/\.(png|jpe?g|webp)$/i.test(file.name)))
-    return { error: "pasteFormats" };
+  // Some browsers paste an image with a filename but no MIME type.
+  const supportedType = ["image/png", "image/jpeg", "image/webp"].includes(file.type);
+  const supportedFilename = !file.type && /\.(png|jpe?g|webp)$/i.test(file.name);
+  if (!supportedType && !supportedFilename) return { error: "pasteFormats" };
   if (!file.size) return { error: "Select an image or video." };
   if (file.size > maxEvidenceBytes) return { error: "Each file must be 10 MB or smaller." };
   return { file };
