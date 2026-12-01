@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { api, Notice, useResource } from "../ui/shared";
-import { label } from "@/lib/workflow";
+import { api } from "@/lib/api";
+import { useResource } from "@/hooks/useResource";
+import { Notice } from "../ui/PortalUI";
+import { label } from "@/lib/complaints/workflow";
 import { summaryOptions } from "@/config/feed";
 
 // Lets a complaint owner share a preset anonymous summary to the community feed, or remove it.

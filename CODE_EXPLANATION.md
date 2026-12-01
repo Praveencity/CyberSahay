@@ -1,175 +1,215 @@
 # CyberSahay — Code Architecture & Viva Explanation Guide
 
-This guide explains how **CyberSahay** is organized, how data flows from the browser to PostgreSQL and back, and how to explain each core feature during a project viva.
+This guide documents the **CyberSahay** folder structure, the purpose of each folder and important file, how data flows between React components, Next.js API routes, and PostgreSQL, and key request workflows for explaining the project in a viva.
 
 ---
 
-## 1. Folder Structure Overview
+## 1. Final Folder Tree
 
 ```text
+prisma/
+  schema.prisma                    # PostgreSQL models & enums (User, Complaint, EvidenceFile, FeedPost, etc.)
+  migrations/                      # SQL migration history
+
+public/
+  awareness/                       # Illustrations for awareness guides
+  fonts/                           # Noto Sans fonts (Latin, Devanagari, Gurmukhi) for PDF rendering
+  complaint-illustration.webp
+  shield.svg
+
 src/
-  app/                          # Next.js App Router pages and API route handlers
-    api/
-      account/route.js          # Login, register, profile update, password change, delete
-      complaints/
-        route.js                # List user complaints, create new draft
-        evidence/route.js       # Upload image evidence + start draft from chat
-        [id]/route.js           # Read, edit (PATCH), delete a complaint
-        [id]/chat/route.js      # Handle one chatbot reply and compute next question
-        [id]/evidence/route.js  # Attach/list/download evidence on a complaint
-        [id]/generate/route.js  # Re-export POST PDF handler + mark DOCUMENT_GENERATED
-        [id]/pdf/route.js       # Render formal A4 complaint PDF
-        [id]/share/route.js     # Publish/remove anonymous report in community feed
-      feed/                     # Public community feed + up/down voting
-      editor/route.js           # Guide editor notes (EDITOR / ADMIN only)
-      admin/                    # User role management & feed moderation (ADMIN only)
-  components/
-    account/Account.js          # Sign-in, registration, dashboard, profile settings
-    awareness/                  # Cyber safety guides, saved guides, editor UI
+  app/                             # Next.js App Router pages and API route handlers
+    about/page.js
+    admin/page.js
+    assistant/page.js
+    awareness/
+      page.js
+      [topic]/page.js
     complaints/
-      Assistant.js              # Chatbot coordinator
-      ChatHistory.js            # History modal drawer
-      ChatInput.js              # Textarea composer, attachment picker, skip options
-      ChatMessages.js           # Message bubbles, safety notices, starter prompts
-      ComplaintProgress.js      # Completion meter & collected/missing field list
-      ComplaintPreviewDialog.js # In-chat draft preview modal
-      Review.js                 # Full complaint review/preview screen coordinator
-      ComplaintPreview.js       # Renders the formal written letter (`Draft`)
-      ComplaintEditForm.js      # Edit category, related types, narrative, and fields
-      ComplaintConflictCheck.js # Shows contradictions detected in answers
-      ComplaintReadiness.js     # Checks if key details and evidence are ready
-      SubmissionGuide.js        # Official channels (1930, cybercrime.gov.in) & checklist
-    feed/                       # Community feed & sharing toggles
-    layout/                     # Shell navigation bar and Language context
-    ui/shared.js                # Shared UI helpers (Notice, Workspace, Field, LanguageSelect)
-  config/                       # Category schemas, evidence limits, starter prompts, guides
-  hooks/
-    useResource.js              # Fetches JSON from API routes with loading/error/reload
-    useSavedGuides.js           # Saves bookmarked safety guides in localStorage
-    useScrollReveal.js          # IntersectionObserver reveal animations
-  lib/
-    api.js                      # `api(url, method, body)` wrapper around `fetch`
-    session.js                  # Signed HMAC cookies (`signSession`/`verifySession`) & `scrypt` hashing
-    auth.js                     # Cookie helpers (`setSession`, `clearSession`, `current`) + DB user lookup
-    db.js                       # Shared Prisma client instance
-    workflow.js                 # Category fields, missing-field detection, credential filter
-    complaint-format.js         # Date, time, and Indian Rupee (`₹`) normalization
-    complaint-validation.js     # Date/amount/platform/category conflict detection
-    complaint-narrative.js      # Template first-person narrative generator (4 languages)
-    complaint-document.js       # Combines answers + evidence into formal letter & plain text
-    complaints.js               # Database updates & optimistic `version` check (`commit`)
-    ai.js                       # OpenAI-compatible AI calls + safe offline fallback
-    pdf.js                      # Converts `buildComplaintDocument()` HTML into A4 PDF via Chromium
-  locales/                      # UI and formal document translations (en, hi, pa, hi-Latn)
-  proxy.js                      # Route guard redirecting signed-out users to `/login?next=...`
+      page.js
+      evidence/page.js
+      [id]/
+        page.js
+        evidence/page.js
+        preview/page.js
+    dashboard/page.js
+    editor/page.js
+    feed/page.js
+    help/page.js
+    login/page.js
+    privacy/page.js
+    profile/page.js
+    register/page.js
+    terms/page.js
+    api/
+      account/route.js             # Sign in, register, logout, profile, password, delete account
+      admin/
+        accounts/route.js          # Lookup account and assign MEMBER / EDITOR roles
+        feed/route.js              # Admin moderation of community feed posts
+      complaints/
+        route.js                   # List user complaints, create new draft
+        evidence/route.js          # Start complaint from uploaded evidence
+        [id]/
+          route.js                 # GET, PATCH (edit), DELETE single complaint
+          chat/route.js            # Save user chat answer & generate next AI/fallback question
+          evidence/
+            route.js               # Upload/list evidence files on an existing complaint
+            [fileId]/route.js      # Download or delete an evidence file
+          generate/route.js        # Re-export POST PDF handler + set status DOCUMENT_GENERATED
+          pdf/route.js             # Render complaint & evidence summary to formal A4 PDF
+          share/route.js           # Publish or remove anonymous summary on Community Feed
+      editor/route.js              # Read/save editor safety notes on awareness topics
+      feed/
+        route.js                   # List public Community Feed items
+        [id]/vote/route.js         # Upvote / downvote feed posts
+    error.js
+    globals.css
+    icon.svg
+    layout.js                      # Root HTML shell with LanguageProvider and SiteShell
+    not-found.js
+    page.js                        # Public landing page
+
+  components/                      # React client components organized by feature
+    account/
+      AccountPortal.js             # Login/register (`Auth`), dashboard (`Dashboard`), settings (`Profile`)
+    admin/
+      AdminFeed.js                 # Community feed post moderation card
+      AdminPanel.js                # Role lookup & assignment panel
+    awareness/
+      AwarenessPages.js            # Awareness guide library, single guide view, Help, About/Privacy/Terms
+      GuideEditor.js               # Editor role UI for publishing per-language guide notes
+      GuideToolkit.js              # Interactive action checklist inside each awareness guide
+      SafetyVisual.js              # Localized safety diagram SVG
+    complaints/
+      ChatHistory.js               # Recent chats modal drawer
+      ChatInput.js                 # Composer textarea, paste/file picker, Skip/Unknown buttons
+      ChatMessages.js              # Scrollable chat transcript, notices, starter prompts
+      ComplaintAssistant.js        # Chatbot screen coordinator
+      ComplaintConflictCheck.js    # Displays detected date/amount/platform/category contradictions
+      ComplaintEditForm.js         # Controlled edit form for category, related types, narrative, fields
+      ComplaintList.js             # Complaint/draft/chat listing & search
+      ComplaintPreview.js          # Renders the formal written complaint paper (`Draft`)
+      ComplaintPreviewDialog.js    # In-chat preview modal dialog
+      ComplaintProgress.js         # Progress bar and collected/missing field list modal
+      ComplaintReadiness.js        # Checks key details and evidence readiness before filing
+      ComplaintReview.js           # Full complaint review/preview page coordinator
+      EvidenceManager.js           # Evidence upload, preview, download, and deletion screen
+      PendingAttachment.js         # Client preview card & clipboard image paste handler
+      SubmissionGuide.js           # Official reporting links (1930, cybercrime.gov.in) & local checklist
+    feed/
+      CommunityFeed.js             # Public community feed + filtering + voting
+      FeedSharing.js               # Share/withdraw complaint summary card in ComplaintReview
+      feed.css
+    layout/
+      LanguageProvider.js          # React Context storing portal language (`en`, `hi`, `pa`, `hi-Latn`)
+      SiteShell.js                 # Top header navigation (`Header`) and footer (`Footer`)
+    ui/
+      portal.css
+      PortalUI.js                  # Reusable portal UI primitives (`Notice`, `LanguageSelect`, `Workspace`, `Field`)
+
+  config/                          # Static application rules & non-secret configuration
+    awareness/                     # Topic catalog, groups, sources, and guide translations
+    categories.js                  # 10 cybercrime categories, fields, regex patterns, formal subjects/requests
+    evidence.js                    # Accepted MIME types, 10 MB / 5-file limits, paste helper
+    feed.js                        # Community feed summary choices
+    languages.js                   # Supported portal languages
+    starters.js                    # Quick-start chat prompt cards
+
+  hooks/                           # Custom React hooks (`use` prefix)
+    useResource.js                 # Fetches JSON data from an API route with loading, error, reload
+    useSavedGuides.js              # Persists bookmarked awareness guides in `localStorage`
+    useScrollReveal.js             # Reveals cards smoothly via IntersectionObserver
+    useText.js                     # Provides `{ lang, setLang, t, w }` translation helpers
+
+  lib/                             # Server & shared business logic
+    ai.js                          # OpenAI-compatible AI calls + safe offline fallback
+    api.js                         # `api()` fetch helper and `loginPath()` redirect builder
+    auth.js                        # Cookie read/write (`setSession`, `clearSession`) & DB session lookup (`current`)
+    db.js                          # Shared PrismaClient singleton
+    feed.js                        # Feed upvote/downvote tally helper
+    session.js                     # Pure HMAC token signing/verification, `scrypt` password hash, validators
+    complaints/                    # Modular complaint-domain backend utilities
+      document.js                  # Combines answers & evidence into structured draft + plain-text export
+      evidence.js                  # File byte-header validation, metadata fields, quota checks
+      formatting.js                # Date, time, and Indian Rupee (`₹`) normalization
+      narrative.js                 # Rule-based multilingual complaint narrative fallback
+      operations.js                # Draft loading, safe answer checks, chat updates, optimistic `commit()`
+      pdf.js                       # Generates formal A4 PDFs with local Noto fonts via Playwright Chromium
+      validation.js                # Contradiction detection (dates, amounts, platforms, categories)
+      workflow.js                  # Question order, next unanswered field, progress %, credential filter
+
+  locales/                         # Static translation dictionaries & portal dictionary lookup
+    complaint.js                   # Static formal complaint headings/labels (`documentText`)
+    en.js                          # English category/field labels & interview questions
+    hi.js                          # Hindi labels & interview questions
+    hi-Latn.js                     # Hinglish (Latin script) labels & interview questions
+    hinglish-ui.js                 # Extended Hinglish UI phrases
+    pa.js                          # Punjabi labels & interview questions
+    portal.js                      # Portal UI translation table (`words`, `roleLabelKeys`)
+
+  proxy.js                         # Next.js 16 route guard checking `portal_session` cookie
+
+tests/
+  api.mjs                          # End-to-end API CRUD, auth, evidence, PDF text extraction
+  auth.test.mjs                    # Unit tests for HMAC sessions, scrypt hashes, AI fallback, redaction
+  awareness.mjs                    # Playwright verification of guides, keyboard navigation, responsive layout
+  browser.mjs                      # Playwright authenticated user complaint workflow
+  conflicts.mjs                    # Playwright 409 edit conflict recovery tests
+  design.mjs                       # Playwright layout, starter prompt, and dialog checks
+  feed.mjs                         # Community feed sharing, voting, privacy, withdrawal tests
+  roles.mjs                        # Admin, Editor, and Member authorization Playwright tests
+  workflow.test.mjs                # Unit tests for workflow rules, AI mocking, formatting, document generation
 ```
 
 ---
 
-## 2. End-to-End Feature Workflows
+## 2. Purpose of Each Folder
 
-### A. Authentication & Protected Routes
+- **`src/app/`**: Defines URL pages (`page.js`) and REST API endpoints (`route.js`) following Next.js App Router conventions. Pages keep rendering clean by delegating interactive UI to `src/components/`.
+- **`src/components/`**: Holds client components grouped by domain (`account`, `admin`, `awareness`, `complaints`, `feed`, `layout`, `ui`), so each feature keeps its own components together.
+- **`src/config/`**: Holds declarative app configuration (cybercrime category definitions, upload size rules, feed tags, language list, starter cards).
+- **`src/hooks/`**: Holds reusable React hooks (`useResource`, `useSavedGuides`, `useScrollReveal`, `useText`).
+- **`src/lib/`**: Holds reusable TypeScript/JavaScript application logic separated from React JSX. Complaint-specific backend files live cleanly together in `src/lib/complaints/`.
+- **`src/locales/`**: Holds static translation data (`complaint.js`, `en.js`, `hi.js`, `pa.js`, `hi-Latn.js`, `portal.js`) separated from executable document/PDF generation logic.
+- **`prisma/`** & **`public/`**: Database schema/migrations and static assets/fonts.
+- **`tests/`**: Node unit tests (`*.test.mjs`) and Playwright integration tests (`*.mjs`).
+
+---
+
+## 3. Frontend-to-Backend Data Flow
 
 ```text
-User submits Login Form (Account.js)
-   │  POST /api/account { action: "login", email, password }
+React Component (src/components/...)
+   │  uses hooks (useResource / useText) + lib/api.js (`api(url, method, body)`)
    ▼
-src/app/api/account/route.js -> loginUser(data)
-   │  1. Validate email & password length
-   │  2. db.user.findUnique({ where: { email } }) in PostgreSQL
-   │  3. Verify scrypt hash via matches(password, user.passwordHash)
-   │  4. Create signed HMAC token (signSession -> base64url(payload).signature)
+Next.js App Router API Route (src/app/api/.../route.js)
+   │  1. Calls current() in src/lib/auth.js (verifies HMAC cookie + DB sessionVersion)
+   │  2. Validates input / calls helpers in src/lib/complaints/ or src/lib/ai.js
+   │  3. Queries or updates PostgreSQL via Prisma (src/lib/db.js)
    ▼
-Browser stores HttpOnly cookie `portal_session` -> redirects to `/dashboard`
-   │
-   ▼  Later request to /assistant, /dashboard, /profile, or /complaints/*
-src/proxy.js -> verifySession(cookie)
-   │  Checks HMAC signature & `exp > Date.now()`
-   ▼
-Server routes / API routes call `current()` -> verifies `session.uid` + `session.version` in DB
-```
-
-- **Key Security Design**:
-  - `AUTH_SECRET` must be present (`>= 16` characters); there is no hardcoded default secret.
-  - Session tokens include an expiration timestamp (`exp`, 12 hours) checked server-side on every request.
-  - Changing password or clicking log-out-everywhere increments `sessionVersion` in PostgreSQL so old cookies stop matching `current()`.
-  - Passwords are salted (`randomBytes(16)`) and hashed with `scrypt`, compared using `timingSafeEqual` in `src/lib/session.js`.
-
----
-
-### B. Guided AI Chatbot Flow (`Assistant.js`)
-
-```text
-User types message & clicks Send (ChatInput.js -> Assistant.js)
-   │
-   ├─ First message? -> POST /api/complaints (creates empty Complaint row)
-   │
-   ▼  POST /api/complaints/[id]/chat { text, version, skip }
-src/app/api/complaints/[id]/chat/route.js
-   │  1. current() verifies owner; getComplaint(user.id, id) loads draft
-   │  2. chatChanges(complaint, answer) -> calls draftReply() in src/lib/ai.js
-   │       ├─ Builds structured prompt + categorySchemas
-   │       ├─ Sends JSON request to configured AI provider (with 18s timeout)
-   │       ├─ Filters out unsafe/invalid outputs and secrets (OTP/PIN/password)
-   │       └─ Falls back cleanly to rule-based classify() + extractFacts() + nextField()
-   │  3. commit(complaint, edits.data) updates DB only if `version` matches
-   ▼
-Returns { complaint } -> Assistant calls existing.setData(...) -> React updates chat log & progress %
-```
-
-- Notice how state ownership was simplified in `Assistant.js`:
-  - `existing` (`useResource`) holds the single copy of `{ complaint, files }` instead of duplicating `record` and `savedFiles`.
-  - Scroll position & `ResizeObserver` live inside `ChatMessages.js`.
-  - Attachment picker, paste handling, auto-resizing, and Skip/Unknown buttons live inside `ChatInput.js`.
-  - History, progress breakdown, and quick preview live in their own dialog components (`ChatHistory.js`, `ComplaintProgress.js`, `ComplaintPreviewDialog.js`).
-
----
-
-### C. Complaint Review, Conflict Detection, Editing & PDF Generation (`Review.js`)
-
-```text
-User opens /complaints/[id] or /complaints/[id]/preview (Review.js)
-   │  useResource("/api/complaints/[id]") -> loads complaint & EvidenceFile list
-   │
-   ├── Renders formal draft via ComplaintPreview.js (`Draft` -> `buildComplaintDocument()`)
-   ├── Detects contradictions via ComplaintConflictCheck.js (`detectConflicts()`)
-   ├── Checks missing critical details via ComplaintReadiness.js
-   ├── Displays 1930 / cybercrime.gov.in checklist via SubmissionGuide.js
-   │
-   ├── Edit Flow:
-   │     Click Edit -> ComplaintEditForm.js manages local draft inputs
-   │     Submit -> saveUpdate() -> PATCH /api/complaints/[id] with `version`
-   │     409 Conflict? -> shows Reload draft prompt so two tabs cannot overwrite silently
-   │
-   └── Download PDF Flow:
-         Click Download PDF -> POST /api/complaints/[id]/generate (-> pdf/route.js)
-           1. Generates formal AI narrative if `_narrative` is blank (or template fallback)
-           2. Calls `generatePdf(complaint, files)` in `src/lib/pdf.js`
-              using the exact same `buildComplaintDocument()` output as website preview
-           3. Marks status = DOCUMENT_GENERATED in DB and returns `application/pdf`
+JSON or PDF Response -> Component updates React state & re-renders UI
 ```
 
 ---
 
-### D. Language Switching & Saved Guides (`Language.js`, `useSavedGuides.js`)
+## 4. Example Request Workflows
 
-- `Language.js`: Uses standard React Context (`LanguageContext`) + `useState` + `useEffect`. Reads saved preference (`en`, `hi`, `pa`, `hi-Latn`) from `localStorage` or browser cookie, applies `<html lang="...">`, and provides `{ lang, setLang, t }` to all components.
-- `useSavedGuides.js`: Uses `useState(null)` + `useEffect` so server-rendered HTML matches initial client render (preventing hydration mismatch), then loads saved guide slugs from `localStorage` under `"cybersahay.saved-guides"` and listens for `"storage"` (cross-tab) and `"cybersahay-saved-guides-updated"` (same-tab) events.
+### A. Login & Route Protection
+1. Visitor submits email and password in `AccountPortal.js` (`Auth`).
+2. `api("/api/account", "POST", { action: "login", ... })` hits `src/app/api/account/route.js` -> `loginUser()`.
+3. `matches()` in `src/lib/session.js` verifies the `scrypt` password hash with `timingSafeEqual`.
+4. `setSession()` creates an `HttpOnly` cookie signed by `signSession()` with `uid`, `sessionVersion`, and 12-hour `exp`.
+5. When visiting `/assistant`, `/dashboard`, `/profile`, or `/complaints/*`, `src/proxy.js` runs `verifySession(cookie)` and redirects invalid/expired visitors to `/login?next=...`.
 
----
+### B. Chatbot Turn (`POST /api/complaints/[id]/chat`)
+1. User sends an answer in `ChatInput.js`, handled by `ComplaintAssistant.js`.
+2. If no draft exists yet, `ComplaintAssistant.js` calls `POST /api/complaints` first, then sends `POST /api/complaints/[id]/chat` with `{ text, version, skip }`.
+3. `src/app/api/complaints/[id]/chat/route.js` checks ownership via `getComplaint(user.id, complaintId)`, then calls `chatChanges()` (`src/lib/complaints/operations.js`) -> `draftReply()` (`src/lib/ai.js`).
+4. `draftReply()` sends sanitized incident context to the configured AI model (or falls back to rule-based `classify()`, `extractFacts()`, and `nextField()` in `src/lib/complaints/workflow.js`), checks contradictions with `detectConflicts()` (`src/lib/complaints/validation.js`), and blocks secrets (`sensitive()`).
+5. `commit()` performs an optimistic-concurrency update (`where: { id, userId, version }`), returning `409 Conflict` if another tab modified the draft; otherwise returns `{ complaint }` to `ComplaintAssistant.js`.
 
-## 3. Concepts to Be Ready to Explain in Your Viva
-
-Even in beginner-friendly production code, a few Node/browser APIs remain because they solve real security, correctness, or layout problems:
-
-1. **Optimistic Concurrency Control (`version` column + `409 Conflict`)**:
-   - Every edit sends the `version` number the user last loaded. `commit()` updates only `where: { id, userId, version }` and increments `version` by 1. If another browser tab already saved newer changes, `updateMany` updates 0 rows and returns HTTP `409` instead of silently overwriting data.
-2. **`crypto.scrypt` + `timingSafeEqual` (`src/lib/session.js`)**:
-   - Passwords are never stored in plain text or fast hashes like MD5/SHA-256. Each password gets a random 16-byte salt and slow `scrypt` key derivation. `timingSafeEqual` compares hashes/HMAC signatures in constant time so attackers cannot guess bytes by measuring response timing.
-3. **`HttpOnly` Signed Session Cookie (`portal_session`)**:
-   - JavaScript in the page (`document.cookie`) cannot read an `HttpOnly` cookie, protecting users if XSS is ever attempted. The server signs the payload (`uid`, `version`, `exp`) with HMAC-SHA256.
-4. **Playwright Headless Chromium PDF (`src/lib/pdf.js`)**:
-   - Browser `window.print()` varies across devices and lacks bundled Devanagari/Gurmukhi fonts on some machines. Rendering clean HTML with local Noto fonts inside headless Chromium produces identical, crisp A4 PDFs with multi-language text every time.
-5. **`ResizeObserver` in `ChatMessages.js` & `AbortController` / `AbortSignal.timeout`**:
-   - `ResizeObserver` watches the message list height so smooth word-reveal replies automatically stay scrolled to the bottom without jerking while the user is reading older messages above (`atLatestRef`).
-   - `AbortSignal.timeout(18000)` in `src/lib/ai.js` aborts hung AI provider HTTP calls after 18 seconds so the app falls back to deterministic question flow instead of hanging forever.
+### C. Review, Edit & PDF Export (`POST /api/complaints/[id]/generate`)
+1. `ComplaintReview.js` loads `/api/complaints/[id]` via `useResource` and renders the formal letter using `ComplaintPreview.js` (`Draft` -> `buildComplaintDocument()` in `src/lib/complaints/document.js`).
+2. Contradictions appear in `ComplaintConflictCheck.js`, missing items in `ComplaintReadiness.js`, and filing guidance in `SubmissionGuide.js`.
+3. Clicking **Edit** mounts `ComplaintEditForm.js`, which submits `PATCH /api/complaints/[id]` (`changes()` + `commit()`).
+4. Clicking **Download PDF** calls `POST /api/complaints/[id]/generate` (re-exporting `pdf/route.js`), which generates a formal narrative if missing (`generateFormalNarrative()` / `buildTemplateNarrative()`), converts `buildComplaintDocument()` output into a crisp A4 PDF via headless Chromium in `src/lib/complaints/pdf.js`, and marks the complaint `DOCUMENT_GENERATED`.

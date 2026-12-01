@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { current, validLanguage } from "@/lib/auth";
-import { getComplaint } from "@/lib/complaints";
+import { getComplaint } from "@/lib/complaints/operations";
 
 const pageSize = 20;
 

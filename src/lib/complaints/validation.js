@@ -1,4 +1,4 @@
-import { normalizeAmount, specialValues } from "./complaint-format.js";
+import { normalizeAmount, specialValues } from "./formatting.js";
 import { classify, getRelatedCategories, label } from "./workflow.js";
 
 const knownPlatforms = [

@@ -11,7 +11,7 @@ import {
   progress,
   SKIPPED,
   UNKNOWN,
-} from "@/lib/workflow";
+} from "@/lib/complaints/workflow";
 
 const special = [UNKNOWN, SKIPPED, NOT_APPLICABLE];
 

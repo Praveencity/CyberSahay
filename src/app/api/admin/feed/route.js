@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { current } from "@/lib/auth";
-import { categories, sensitive } from "@/lib/workflow";
+import { categories, sensitive } from "@/lib/complaints/workflow";
 
 // POST /api/admin/feed — Used by the AdminFeed form to publish an awareness post to the community feed.
 export async function POST(request) {

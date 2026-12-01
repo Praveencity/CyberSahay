@@ -5,12 +5,13 @@ import Link from "next/link";
 import { portalLanguages } from "@/config/languages";
 import { guideCopy } from "@/config/awareness/languages";
 import { guides } from "@/config/awareness";
-import { useLanguage } from "../layout/Language";
-import { useResource, api } from "../ui/shared";
+import { useLanguage } from "../layout/LanguageProvider";
+import { useResource } from "@/hooks/useResource";
+import { api } from "@/lib/api";
 
 // Guide editor screen for users with the EDITOR role.
 // Lets the editor select a guide topic and language, then edit its public safety note.
-export default function Editor() {
+export default function GuideEditor() {
   const { t, lang } = useLanguage();
   const [topic, setTopic] = useState(Object.keys(guides)[0]);
   const [language, setLanguage] = useState(lang);

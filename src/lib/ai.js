@@ -8,14 +8,14 @@ import {
   nextField,
   question,
   sensitive,
-} from "./workflow.js";
+} from "./complaints/workflow.js";
 import {
   buildTemplateNarrative,
   detectConflicts,
   normalizeAmount,
   normalizeDate,
   normalizeTime,
-} from "./complaint-document.js";
+} from "./complaints/document.js";
 
 const completionMessages = {
   "hi-Latn": "Aapka complaint draft taiyaar hai. Review aur PDF download karne ke liye Preview kholein.",

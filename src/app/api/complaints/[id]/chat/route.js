@@ -1,5 +1,5 @@
 import { current } from "@/lib/auth";
-import { chatChanges, commit, getComplaint } from "@/lib/complaints";
+import { chatChanges, commit, getComplaint } from "@/lib/complaints/operations";
 
 // POST /api/complaints/[id]/chat — Called by the Assistant chat form on each reply.
 // Flow: verify owner -> load draft -> apply answer & pick next question -> save updated draft.

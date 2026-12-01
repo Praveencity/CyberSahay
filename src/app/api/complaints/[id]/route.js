@@ -1,9 +1,9 @@
 import { db } from "@/lib/db";
 import { current } from "@/lib/auth";
-import { changes, commit, getComplaint } from "@/lib/complaints";
-import { complaintWithEvidence } from "@/lib/evidence";
+import { changes, commit, getComplaint } from "@/lib/complaints/operations";
+import { complaintWithEvidence } from "@/lib/complaints/evidence";
 import { generateFormalNarrative } from "@/lib/ai";
-import { getRelatedCategories } from "@/lib/workflow";
+import { getRelatedCategories } from "@/lib/complaints/workflow";
 
 // GET /api/complaints/[id] — Loads a single draft and its attached evidence files for Assistant/Review.
 export async function GET(_request, { params }) {

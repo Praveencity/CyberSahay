@@ -9,7 +9,7 @@ import {
   verifySession,
 } from "../src/lib/session.js";
 import { draftReply, generateFormalNarrative } from "../src/lib/ai.js";
-import { buildComplaintDocument, formatComplaintText } from "../src/lib/complaint-document.js";
+import { buildComplaintDocument, formatComplaintText } from "../src/lib/complaints/document.js";
 
 test("session signing and verification enforce AUTH_SECRET, expiry, and integrity", (t) => {
   const prevSecret = process.env.AUTH_SECRET;

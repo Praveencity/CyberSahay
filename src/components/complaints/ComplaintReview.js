@@ -14,11 +14,12 @@ import {
   Trash2,
 } from "lucide-react";
 import FeedSharing from "../feed/FeedSharing";
-import { Notice, useText, Workspace } from "../ui/shared";
+import { Notice, Workspace } from "../ui/PortalUI";
+import { useText } from "@/hooks/useText";
 import { useResource } from "@/hooks/useResource";
 import { api } from "@/lib/api";
-import { formatComplaintText } from "@/lib/complaint-document";
-import { nextField } from "@/lib/workflow";
+import { formatComplaintText } from "@/lib/complaints/document";
+import { nextField } from "@/lib/complaints/workflow";
 import ComplaintConflictCheck from "./ComplaintConflictCheck";
 import ComplaintEditForm from "./ComplaintEditForm";
 import { Draft } from "./ComplaintPreview";
@@ -30,7 +31,7 @@ export { Draft, formatComplaintText };
 // Complaint review & preview screen.
 // Coordinates fetching the complaint, editing fields, saving updates, downloading the PDF,
 // checking conflicts/readiness, and sharing anonymous summaries.
-export default function Review({ id, preview = false }) {
+export default function ComplaintReview({ id, preview = false }) {
   const router = useRouter();
   const url = "/api/complaints/" + encodeURIComponent(id);
   const { lang, t, w } = useText();

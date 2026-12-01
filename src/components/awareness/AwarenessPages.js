@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useLanguage } from "../layout/Language";
+import { useLanguage } from "../layout/LanguageProvider";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
 import { toggleSavedGuide, useSavedGuides } from "@/hooks/useSavedGuides";
 import {

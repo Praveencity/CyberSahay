@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { chatChanges, commit, getComplaint } from "@/lib/complaints";
+import { chatChanges, commit, getComplaint } from "@/lib/complaints/operations";
 import {
   checkStorage,
   complaintWithEvidence,
@@ -8,7 +8,7 @@ import {
   listEvidence,
   reviseEvidenceDraft,
   uploadedEvidence,
-} from "@/lib/evidence";
+} from "@/lib/complaints/evidence";
 import { current } from "@/lib/auth";
 
 // GET & POST /api/complaints/[id]/evidence — Lists or attaches evidence files on an existing draft.

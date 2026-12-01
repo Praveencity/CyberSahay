@@ -98,8 +98,3 @@ export const documentText = {
     "hi-Latn": "This is a user-prepared complaint draft generated through CyberSahay. It does not constitute an officially registered police complaint, FIR or government-issued acknowledgement.",
   },
 };
-
-// Return the string matching the selected language, falling back to English.
-export function pickText(map, lang) {
-  return map[lang] ?? map.en;
-}

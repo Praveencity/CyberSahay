@@ -1,8 +1,8 @@
-import { schemas, patterns } from "../config/categories.js";
-import en from "../locales/en.js";
-import hi from "../locales/hi.js";
-import pa from "../locales/pa.js";
-import hinglish from "../locales/hi-Latn.js";
+import { schemas, patterns } from "../../config/categories.js";
+import en from "../../locales/en.js";
+import hi from "../../locales/hi.js";
+import pa from "../../locales/pa.js";
+import hinglish from "../../locales/hi-Latn.js";
 
 const dictionaries = { en, hi, pa, "hi-Latn": hinglish };
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { BookOpen, FolderOpen, LayoutDashboard, MessageCircle, Plus, X } from "lucide-react";
-import { label } from "@/lib/workflow";
+import { label } from "@/lib/complaints/workflow";
 
 // Modal drawer showing recent complaint chats and navigation shortcuts.
 export default function ChatHistory({

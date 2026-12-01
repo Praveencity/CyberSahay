@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Check, Copy, ExternalLink, X } from "lucide-react";
-import { formatComplaintText } from "@/lib/complaint-document";
+import { formatComplaintText } from "@/lib/complaints/document";
 import { Draft } from "./ComplaintPreview";
 
 // Modal dialog showing the formatted complaint draft inside the chat workspace.

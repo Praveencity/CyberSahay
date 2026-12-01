@@ -1,6 +1,6 @@
-import Review from "../../../components/complaints/Review";
+import ComplaintReview from "../../../components/complaints/ComplaintReview";
 
 export default async function ComplaintReviewPage({ params }) {
   const { id } = await params;
-  return <Review id={id} />;
+  return <ComplaintReview id={id} />;
 }

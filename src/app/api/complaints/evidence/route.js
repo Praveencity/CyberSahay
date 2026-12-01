@@ -1,9 +1,9 @@
 import { db } from "@/lib/db";
-import { safeAnswer } from "@/lib/complaints";
-import { checkStorage, evidenceMetadata, uploadedEvidence } from "@/lib/evidence";
+import { safeAnswer } from "@/lib/complaints/operations";
+import { checkStorage, evidenceMetadata, uploadedEvidence } from "@/lib/complaints/evidence";
 import { current, validLanguage } from "@/lib/auth";
 import { draftReply } from "@/lib/ai";
-import { NOT_APPLICABLE, SKIPPED, UNKNOWN } from "@/lib/workflow";
+import { NOT_APPLICABLE, SKIPPED, UNKNOWN } from "@/lib/complaints/workflow";
 
 // POST /api/complaints/evidence — Called by the standalone Evidence form (or Assistant on first message with file)
 // to create a new complaint draft and attach the first evidence file together.

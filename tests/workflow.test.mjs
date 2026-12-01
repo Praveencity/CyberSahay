@@ -14,7 +14,7 @@ import {
   SKIPPED,
   NOT_APPLICABLE,
   sensitive,
-} from "../src/lib/workflow.js";
+} from "../src/lib/complaints/workflow.js";
 import { answerFollowUp, draftReply } from "../src/lib/ai.js";
 
 test("category-specific questions and human-readable translations cover every flow", () => {
@@ -286,7 +286,7 @@ test("category-specific documents, normalization, multi-category, and disclaimer
     normalizeAmount,
     normalizeDate,
     normalizeTime,
-  } = await import("../src/lib/complaint-document.js");
+  } = await import("../src/lib/complaints/document.js");
   const { generateFormalNarrative } = await import("../src/lib/ai.js");
 
   // 1. Date, time, and amount normalization stays anchored to reportedAt timestamp.

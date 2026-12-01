@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { categories, label } from "@/lib/workflow";
-import { api, Notice, useText } from "../ui/shared";
+import { categories, label } from "@/lib/complaints/workflow";
+import { api } from "@/lib/api";
+import { useText } from "@/hooks/useText";
+import { Notice } from "../ui/PortalUI";
 
 // Admin form to publish a general cyber awareness post to the public community feed.
 // Workflow: Reads category + topic from the form -> sends POST /api/admin/feed -> resets form.

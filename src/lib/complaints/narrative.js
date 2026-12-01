@@ -1,4 +1,4 @@
-import { normalizeAmount, normalizeDate, normalizeTime, specialValues } from "./complaint-format.js";
+import { normalizeAmount, normalizeDate, normalizeTime, specialValues } from "./formatting.js";
 import { label } from "./workflow.js";
 
 function cleanValue(value) {

@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
-import { getComplaint } from "@/lib/complaints";
-import { listEvidence, reviseEvidenceDraft } from "@/lib/evidence";
+import { getComplaint } from "@/lib/complaints/operations";
+import { listEvidence, reviseEvidenceDraft } from "@/lib/complaints/evidence";
 import { current } from "@/lib/auth";
 
 // GET & DELETE /api/complaints/[id]/evidence/[fileId] — Downloads or removes a single attached file.

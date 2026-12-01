@@ -1,8 +1,8 @@
 "use client";
 
 import { AlertTriangle, Pencil } from "lucide-react";
-import { detectConflicts } from "@/lib/complaint-document";
-import { label } from "@/lib/workflow";
+import { detectConflicts } from "@/lib/complaints/document";
+import { label } from "@/lib/complaints/workflow";
 
 // Highlights detected date, amount, platform, or category contradictions before PDF download.
 export default function ComplaintConflictCheck({

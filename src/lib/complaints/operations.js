@@ -1,5 +1,5 @@
-import { db } from "./db";
-import { validLanguage } from "./auth";
+import { db } from "../db";
+import { validLanguage } from "../auth";
 import {
   categories,
   fieldsForComplaint,
@@ -11,7 +11,7 @@ import {
   sensitive,
   label,
 } from "./workflow";
-import { answerFollowUp, draftReply, generateFormalNarrative } from "./ai";
+import { answerFollowUp, draftReply, generateFormalNarrative } from "../ai";
 
 // Look up the ID and owner together to keep private drafts scoped to one user.
 export async function getComplaint(userId, id, client = db, select) {

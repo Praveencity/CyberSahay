@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ClipboardList, ShieldCheck } from "lucide-react";
 import { starters } from "@/config/starters";
-import { label, NOT_APPLICABLE, SKIPPED, UNKNOWN } from "@/lib/workflow";
-import { Notice } from "../ui/shared";
+import { label, NOT_APPLICABLE, SKIPPED, UNKNOWN } from "@/lib/complaints/workflow";
+import { Notice } from "../ui/PortalUI";
 
 const special = [UNKNOWN, SKIPPED, NOT_APPLICABLE];
 

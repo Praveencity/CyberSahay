@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { FileText, LockKeyhole, Paperclip, Send } from "lucide-react";
 import { maxEvidenceBytes, maxEvidenceFiles } from "@/config/evidence";
-import { label, NOT_APPLICABLE, SKIPPED, UNKNOWN } from "@/lib/workflow";
-import { LanguageSelect, Notice } from "../ui/shared";
-import { handleImagePaste, PendingAttachment } from "./Attachment";
+import { label, NOT_APPLICABLE, SKIPPED, UNKNOWN } from "@/lib/complaints/workflow";
+import { LanguageSelect, Notice } from "../ui/PortalUI";
+import { handleImagePaste, PendingAttachment } from "./PendingAttachment";
 
 const replyLimit = 3500;
 

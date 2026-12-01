@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { current } from "@/lib/auth";
-import { getComplaint } from "@/lib/complaints";
+import { getComplaint } from "@/lib/complaints/operations";
 import { summaryOptions } from "@/config/feed";
 
 const publicFields = { category: true, topic: true };

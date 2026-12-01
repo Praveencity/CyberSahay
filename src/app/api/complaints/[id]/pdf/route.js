@@ -1,9 +1,9 @@
 import { current } from "@/lib/auth";
-import { commit } from "@/lib/complaints";
-import { complaintWithEvidence } from "@/lib/evidence";
-import { generatePdf } from "@/lib/pdf";
+import { commit } from "@/lib/complaints/operations";
+import { complaintWithEvidence } from "@/lib/complaints/evidence";
+import { generatePdf } from "@/lib/complaints/pdf";
 import { generateFormalNarrative } from "@/lib/ai";
-import { getRelatedCategories } from "@/lib/workflow";
+import { getRelatedCategories } from "@/lib/complaints/workflow";
 
 // GET & POST /api/complaints/[id]/pdf (POST also used via /generate).
 // Ensures a formal narrative exists, renders the complaint + evidence list to PDF,

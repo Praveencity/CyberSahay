@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { notFound } from "next/navigation";
 import { guides } from "@/config/awareness";
-import { AwarenessGuide } from "@/components/awareness/Resources";
+import { AwarenessGuide } from "@/components/awareness/AwarenessPages";
 
 // Load current editor notes when the server renders the requested guide.
 export const dynamic = "force-dynamic";

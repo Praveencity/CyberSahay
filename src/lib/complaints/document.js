@@ -1,14 +1,18 @@
-import { getCategoryConfig } from "../config/categories.js";
-import { documentText, pickText } from "../locales/complaint.js";
+import { getCategoryConfig } from "../../config/categories.js";
+import { documentText } from "../../locales/complaint.js";
 import {
   formatAbsoluteDate,
   normalizeAmount,
   normalizeDate,
   normalizeTime,
   specialValues,
-} from "./complaint-format.js";
-import { buildTemplateNarrative } from "./complaint-narrative.js";
-import { detectConflicts } from "./complaint-validation.js";
+} from "./formatting.js";
+import { buildTemplateNarrative } from "./narrative.js";
+import { detectConflicts } from "./validation.js";
+
+function pickText(map, lang) {
+  return map[lang] ?? map.en;
+}
 import {
   categories,
   fieldsForComplaint,

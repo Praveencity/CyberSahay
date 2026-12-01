@@ -5,8 +5,8 @@ import { FileText, History, MessageCircle, PanelRightOpen } from "lucide-react";
 import { starters } from "@/config/starters";
 import { useResource } from "@/hooks/useResource";
 import { api } from "@/lib/api";
-import { nextField, progress, question, sensitive } from "@/lib/workflow";
-import { useText } from "../ui/shared";
+import { nextField, progress, question, sensitive } from "@/lib/complaints/workflow";
+import { useText } from "@/hooks/useText";
 import ChatHistory from "./ChatHistory";
 import ChatInput from "./ChatInput";
 import ChatMessages from "./ChatMessages";
@@ -20,7 +20,7 @@ import ComplaintProgress from "./ComplaintProgress";
 //    - Creates a new draft first if one does not exist yet.
 //    - Sends the answer/attachment to the backend API and updates the draft in place.
 // 3. Coordinates child dialogs for History, Details/Progress, and Live Complaint Preview.
-export default function Assistant({ initialId, initialStarter }) {
+export default function ComplaintAssistant({ initialId, initialStarter }) {
   const { t, w, lang, setLang } = useText();
   const list = useResource("/api/complaints?stats=0");
   const existing = useResource(

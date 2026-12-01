@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { buildComplaintDocument } from "./complaint-document";
+import { buildComplaintDocument } from "./document";
 
 // Render user input as plain text when inserting it into HTML.
 const htmlEntities = {

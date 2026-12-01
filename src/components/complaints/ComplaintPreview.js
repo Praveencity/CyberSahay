@@ -1,6 +1,6 @@
 "use client";
 
-import { buildComplaintDocument } from "@/lib/complaint-document";
+import { buildComplaintDocument } from "@/lib/complaints/document";
 
 // Formal document preview rendered from the same normalized structure used by the PDF.
 export function Draft({ c: complaint, files = [] }) {

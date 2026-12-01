@@ -17,19 +17,10 @@ import {
   EyeOff,
 } from "lucide-react";
 import { portalLanguages } from "@/config/languages";
-import { api, loginPath } from "@/lib/api";
-import { useResource } from "@/hooks/useResource";
-import { useLanguage } from "../layout/Language";
-import { words } from "@/locales/portal";
+import { useLanguage } from "@/components/layout/LanguageProvider";
+import { useText } from "@/hooks/useText";
+import { api } from "@/lib/api";
 import "./portal.css";
-
-export { api, loginPath, useResource };
-
-// Portal components use t() for inline translations and w() for dictionary keys.
-export function useText() {
-  const { lang, setLang, t } = useLanguage();
-  return { lang, setLang, t, w: (key) => words(key, lang) };
-}
 
 // Show an error banner with an optional Retry button.
 export function Notice({ error, onRetry, retryLabel = "retry", disabled = false }) {
