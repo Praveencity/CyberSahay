@@ -112,6 +112,7 @@ try {
   await page.goto("/assistant");
   await page.getByRole("heading", { name: "Tell us what happened." }).waitFor();
   await page.getByText("Suspicious message about a delivery", { exact: true }).filter({ visible: true }).waitFor();
+  assert.equal(await page.locator(".incident-sidebar").isVisible(), false);
   await assertFits(page, { width: 1440, height: 900 });
   await page.screenshot({ path: screenshotDir + "/welcome-desktop.png" });
 
@@ -144,6 +145,8 @@ try {
   added.text = added.text.split("\n\n[Unverified]")[0];
   await page.reload();
   await page.getByRole("heading", { name: "Secure your account" }).waitFor();
+  assert.equal(await page.locator(".incident-sidebar").isVisible(), true);
+  await page.locator(".incident-progress").waitFor();
   await page.screenshot({ path: screenshotDir + "/conversation-desktop.png" });
 
   for (const result of ["fail", "lost"]) {
@@ -204,11 +207,20 @@ try {
     assert.ok(await panel.getByRole("tabpanel").evaluate((element) => element.scrollHeight > element.clientHeight));
     if (width === 390) {
       await page.keyboard.press("Escape");
-      await page.locator(".chat-header select").selectOption("pa");
-      await page.getByRole("heading", { name: "ਸਾਈਬਰ ਅਪਰਾਧ ਸਹਾਇਕ" }).waitFor();
+      await page.getByRole("button", { name: "Chat history" }).click();
+      const conversationLanguage = page.locator("#chat-history select");
+      await conversationLanguage.selectOption("pa");
+      await page.locator(".conversation-workspace[lang=pa]").waitFor();
+      assert.equal(await page.locator(".mast select").inputValue(), "en");
       await assertFits(page, { width, height });
-      await page.locator(".chat-header select").selectOption("en");
-      await page.getByRole("heading", { name: "Cybercrime Assistant" }).waitFor();
+      await conversationLanguage.selectOption("en");
+      await page.locator(".conversation-workspace[lang=en]").waitFor();
+      await page.keyboard.press("Escape");
+      await page.locator(".mast select").selectOption("hi-Latn");
+      await page.waitForFunction(() => document.documentElement.lang === "hi-Latn");
+      assert.equal(await page.locator(".conversation-workspace").getAttribute("lang"), "en");
+      await page.locator(".mast select").selectOption("en");
+      await page.getByRole("heading", { name: "Complaint Assistant", exact: true }).waitFor();
       persisted.messages = incident.messages;
       persisted.answers._assistance.timeline = [
         incident.answers._assistance.timeline[0],

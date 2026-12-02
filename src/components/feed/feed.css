@@ -1,24 +1,65 @@
-.community-feed { width: min(48rem, 92%); margin: 3rem auto 5rem; }
+.community-feed { width: min(48rem, 100%); margin: 1.25rem auto 2rem; }
+.feed-disclosure {
+  margin-block: .8rem;
+  padding: .6rem .85rem;
+  color: var(--teal);
+  background: var(--teal-soft);
+  border: 1px solid var(--teal-line);
+  border-radius: 6px;
+  font-size: .925rem;
+}
 .community-feed > h2 { margin: 0; }
-.community-feed > p { max-width: 60ch; }
-.feed-controls, .feed-post, .feed-empty { padding: clamp(1rem, 3vw, 1.6rem); margin: 1rem 0; border: 1px solid var(--line, #ddd8e7); border-radius: .8rem; background: var(--surface, white); }
-.feed-controls { display: grid; grid-template-columns: 1.3fr 1fr; gap: 1rem; }
-.feed-controls label { display: grid; gap: .4rem; font-weight: 600; }
+.community-feed > p { max-width: 60ch; color: var(--muted); }
+.feed-controls, .feed-post, .feed-empty {
+  padding: clamp(.95rem, 2.5vw, 1.35rem);
+  margin: .85rem 0;
+  border: 1px solid var(--line, #dfe1e5);
+  border-radius: 8px;
+  background: var(--surface, white);
+}
+.feed-controls { display: grid; grid-template-columns: 1.3fr 1fr; gap: .9rem; }
+.feed-controls label { display: grid; gap: .35rem; font-weight: 600; font-size: .875rem; color: var(--plum-text); }
 .feed-controls label > span { position: relative; display: flex; align-items: center; }
-.feed-controls svg { position: absolute; left: .7rem; pointer-events: none; }
-.feed-controls input, .feed-controls select { width: 100%; min-width: 0; min-height: 2.8rem; padding: .5rem; font: inherit; font-weight: 400; border: 1px solid #9887aa; border-radius: .4rem; background: white; color: inherit; }
+.feed-controls svg { position: absolute; left: .7rem; pointer-events: none; color: var(--muted); }
+.feed-controls input, .feed-controls select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: .48rem .7rem;
+  font: inherit;
+  font-weight: 450;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+}
 .feed-controls input { padding-left: 2.3rem; }
 .feed-post header, .feed-post a, .feed-pages { display: flex; align-items: center; gap: .5rem; }
-.feed-post header { font-size: .9rem; }
-.feed-post time { margin-left: auto; }
-.feed-post h3, .feed-empty h2 { margin: .8rem 0 .3rem; font-size: 1.35rem; }
-.feed-post p { margin: .3rem 0 1rem; }
+.feed-post header { font-size: .875rem; color: var(--muted); }
+.feed-post time { margin-left: auto; font-variant-numeric: tabular-nums; }
+.feed-post h3, .feed-empty h2 { margin: .65rem 0 .3rem; font-size: 1.15rem; font-weight: 650; color: var(--plum-text); }
+.feed-post p { margin: .3rem 0 .85rem; color: var(--muted); line-height: 1.55; }
 .feed-post a { width: fit-content; }
-.feed-pages button { padding: .5rem .9rem; }
+.feed-empty { border-style: dashed; text-align: center; }
+.feed-empty h2 { margin-top: 0; }
+.feed-pages button { padding: .48rem .85rem; }
 @media (max-width: 620px) { .feed-controls { grid-template-columns: 1fr; } }
 
-.awareness-sections, .feed-votes { display: flex; flex-wrap: wrap; gap: .5rem; }
-.awareness-sections { margin: 1.25rem 0; padding-bottom: .8rem; border-bottom: 1px solid var(--line, #ddd8e7); }
-.awareness-sections a, .feed-votes :is(a, button) { display: inline-flex; align-items: center; gap: .35rem; padding: .55rem .85rem; border: 1px solid #b5a9c5; border-radius: .5rem; color: inherit; text-decoration: none; }
-.awareness-sections [aria-current], .feed-votes [aria-pressed="true"] { background: var(--accent-soft, #eee6fa); color: var(--accent-ink, #50347a); border-color: currentColor; }
-.feed-votes { margin-top: 1rem; }
+.feed-votes { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .85rem; }
+.feed-votes :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 42px;
+  padding: .4rem .8rem;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .875rem;
+  font-weight: 550;
+  text-decoration: none;
+  transition: background-color var(--motion-btn) var(--ease-out), border-color var(--motion-btn) var(--ease-out), color var(--motion-btn) var(--ease-out);
+}
+.feed-votes :is(a, button):hover { background: var(--accent-soft); border-color: var(--brand); color: var(--accent-ink); }
+.feed-votes [aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--brand); font-weight: 600; }

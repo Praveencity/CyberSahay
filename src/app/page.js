@@ -1,170 +1,337 @@
 "use client";
 
+import { useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { BookOpen, ClipboardCheck, Download, FileText, History, MessageSquareText, PhoneCall } from "lucide-react";
+import {
+  ArrowDown, ArrowRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight,
+  FileCheck2, FolderOpen, Globe, History, ListChecks,
+  MessageSquareText, PhoneCall, ShieldCheck,
+} from "lucide-react";
 import { useLanguage } from "@/components/layout/LanguageProvider";
-import { useScrollReveal } from "@/hooks/useScrollReveal";
-import { starters } from "@/config/starters";
-import { words } from "@/locales/portal";
-import { guideCopy } from "@/config/awareness/languages";
+import { useSiteAccount } from "@/components/layout/SiteShell";
+import StoryShowcase, { ExampleDocument } from "@/components/home/StoryShowcase";
+import { useHomepageMotion } from "@/components/home/useHomepageMotion";
 import { guideGroups } from "@/config/awareness";
 import { groups } from "@/config/awareness/groups";
+import { feedTypes } from "@/config/feed";
+import { label } from "@/lib/complaints/workflow";
+import { guideCopy } from "@/config/awareness/languages";
+import { portalLanguages } from "@/config/languages";
+import { financialFraudHelpline, nationalCybercrimePortal } from "@/config/reporting";
+import { starters } from "@/config/starters";
+import { words } from "@/locales/portal";
+import "./home.css";
 
-const featuredGuides = ["qr-refund", "impersonation", "account-recovery"];
-const complaintSteps = [
-  [MessageSquareText, "describeStep"],
-  [ClipboardCheck, "reviewStep"],
-  [Download, "downloadStep"],
+const showcaseGuides = [
+  "qr-refund",
+  "impersonation",
+  "account-recovery",
+  "payment-and-investment-fraud",
+  "digital-arrest",
+];
+const steps = [
+  [MessageSquareText, "homeDescribe", "homeDescribeBody"],
+  [ListChecks, "homeUnderstand", "homeUnderstandBody"],
+  [FolderOpen, "homeOrganize", "homeOrganizeBody"],
+  [FileCheck2, "homeReview", "homeReviewBody"],
 ];
 const topicDescriptions = {
-  money: ["UPI, refunds and investment scams", "यूपीआई, रिफंड और निवेश की ठगी", "ਯੂਪੀਆਈ, ਰਿਫੰਡ ਅਤੇ ਨਿਵੇਸ਼ ਦੀ ਠੱਗੀ"],
-  messages: ["Suspicious links, calls and impersonation", "संदिग्ध लिंक, कॉल और नकली पहचान", "ਸ਼ੱਕੀ ਲਿੰਕ, ਕਾਲਾਂ ਅਤੇ ਜਾਅਲੀ ਪਛਾਣ"],
-  accounts: ["Hacked accounts and recovery", "हैक हुए खाते और उनकी रिकवरी", "ਹੈਕ ਹੋਏ ਖਾਤੇ ਅਤੇ ਉਨ੍ਹਾਂ ਦੀ ਰਿਕਵਰੀ"],
-  reporting: ["Save evidence and prepare a report", "साक्ष्य सहेजें और रिपोर्ट तैयार करें", "ਸਬੂਤ ਸੰਭਾਲੋ ਅਤੇ ਰਿਪੋਰਟ ਤਿਆਰ ਕਰੋ"],
+  money: "homeTopicMoney",
+  messages: "homeTopicMessages",
+  accounts: "homeTopicAccounts",
+  reporting: "homeTopicReporting",
 };
+const questions = ["What", "File", "Missing", "Languages", "Edit", "Report", "Privacy"];
+
+function OfficialLink({ children }) {
+  return <a href={nationalCybercrimePortal} target="_blank" rel="noopener noreferrer">{children}</a>;
+}
+
+function StartComplaint({ children }) {
+  return (
+    <Link className="btn home-start" href="/assistant">
+      {children}<ArrowRight size={17} aria-hidden="true" />
+    </Link>
+  );
+}
+
+function LanguageNames() {
+  return Object.entries(portalLanguages).map(([code, name], index) => (
+    <span key={code}>
+      {index > 0 && <span aria-hidden="true"> · </span>}
+      <span lang={code}>{name}</span>
+    </span>
+  ));
+}
 
 export default function Home() {
-  const { t, lang } = useLanguage();
-  const reveal = useScrollReveal();
+  const { t, lang, setLang } = useLanguage();
+  const user = useSiteAccount();
+  const homeRef = useRef(null);
+  const guidesViewportRef = useRef(null);
+  useHomepageMotion(homeRef);
+
   const w = (key) => words(key, lang);
 
+  function nudgeGuides(direction) {
+    const viewport = guidesViewportRef.current;
+    if (!viewport) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const card = viewport.querySelector(".awareness-topic");
+    const step = card ? card.offsetWidth + 16 : viewport.clientWidth;
+    viewport.scrollBy({ left: direction * step, behavior: reduce ? "auto" : "smooth" });
+  }
+
   return (
-    <main className="home" ref={reveal}>
-      <section className="urgent" aria-labelledby="urgent-title">
-        <div className="container urgent-inner">
-          <div className="urgent-copy">
-            <strong id="urgent-title">
-              {t("Lost money to online fraud?", "ऑनलाइन ठगी में पैसे खोए?", "ਆਨਲਾਈਨ ਠੱਗੀ ਵਿੱਚ ਪੈਸੇ ਗੁਆਏ?")}
-            </strong>
-            <span>
-              {t("Contact your bank immediately.", "तुरंत अपने बैंक से संपर्क करें।", "ਤੁਰੰਤ ਆਪਣੇ ਬੈਂਕ ਨਾਲ ਸੰਪਰਕ ਕਰੋ।")}
-            </span>
-          </div>
-          <div className="urgent-links">
-            <a className="call" href="tel:1930">
-              <PhoneCall size={15} aria-hidden="true" />
-              {t("Call", "कॉल करें", "ਕਾਲ ਕਰੋ")} 1930
+    <main className="home" ref={homeRef}>
+      <section className="home-urgent" aria-labelledby="home-urgent-title">
+        <div className="container">
+          <p><strong id="home-urgent-title">{w("homeUrgent")}</strong>{" "}{w("homeBank")}</p>
+          <div className="home-urgent-actions">
+            <a className="home-call" href={`tel:${financialFraudHelpline}`}>
+              <PhoneCall size={14} aria-hidden="true" />{w("homeCall")} {financialFraudHelpline}
             </a>
-            <a href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer">
-              {t("Official reporting portal", "आधिकारिक रिपोर्टिंग पोर्टल", "ਅਧਿਕਾਰਤ ਰਿਪੋਰਟਿੰਗ ਪੋਰਟਲ")}
-            </a>
+            <OfficialLink>{w("homeOfficial")}</OfficialLink>
           </div>
         </div>
       </section>
 
-      <section className="home-feature">
-        <div className="container hero">
-          <div className="hero-copy">
-            <p className="hero-context">
-              {t("Cybercrime support in India", "भारत में साइबर अपराध सहायता", "ਭਾਰਤ ਵਿੱਚ ਸਾਈਬਰ ਅਪਰਾਧ ਸਹਾਇਤਾ")}
-            </p>
-            <h1>
-              {t("Get help reporting", "साइबर अपराध की", "ਸਾਈਬਰ ਅਪਰਾਧ ਦੀ")}{" "}
-              <em>{t("cybercrime.", "शिकायत बनाएँ।", "ਸ਼ਿਕਾਇਤ ਤਿਆਰ ਕਰੋ।")}</em>
-            </h1>
-            <p className="hero-description">
-              {t(
-                "Describe what happened, build a complaint in your language, and download a copy to submit through official channels.",
-                "घटना बताएँ, अपनी भाषा में शिकायत तैयार करें और आधिकारिक माध्यम से जमा करने के लिए उसकी प्रति डाउनलोड करें।",
-                "ਘਟਨਾ ਦੱਸੋ, ਆਪਣੀ ਭਾਸ਼ਾ ਵਿੱਚ ਸ਼ਿਕਾਇਤ ਤਿਆਰ ਕਰੋ ਅਤੇ ਅਧਿਕਾਰਤ ਮਾਧਿਅਮ ਰਾਹੀਂ ਜਮ੍ਹਾਂ ਕਰਨ ਲਈ ਕਾਪੀ ਡਾਊਨਲੋਡ ਕਰੋ।",
-              )}
-            </p>
-            <div className="actions">
-              <Link className="btn" href="/assistant">
-                <FileText size={18} aria-hidden="true" />
-                {t("Start a complaint", "शिकायत शुरू करें", "ਸ਼ਿਕਾਇਤ ਸ਼ੁਰੂ ਕਰੋ")}
-              </Link>
-              <Link className="btn secondary" href="/complaints?filter=drafts">
-                <History size={18} aria-hidden="true" />
-                {t("Resume a draft", "सहेजा मसौदा खोलें", "ਸੰਭਾਲਿਆ ਖਰੜਾ ਖੋਲ੍ਹੋ")}
-              </Link>
+      <div className="home-journey">
+        <section className="home-feature" aria-labelledby="home-title">
+          <div className="container home-hero">
+            <div className="home-hero-copy">
+              <h1 id="home-title">
+                <span className="hero-title-line">{w("homeHeadline")}</span>
+              </h1>
+              <p className="home-intro">{w("homeIntro")}</p>
+              <div className="actions">
+                <StartComplaint>{w("homeStart")}</StartComplaint>
+                {user ? (
+                  <Link className="btn secondary" href="/complaints?filter=drafts">
+                    <History size={16} aria-hidden="true" />{w("homeResume")}
+                  </Link>
+                ) : (
+                  <a className="btn secondary" href="#how-it-works">
+                    <ArrowDown size={16} aria-hidden="true" />{w("homeHowLink")}
+                  </a>
+                )}
+              </div>
+              <div className="home-hero-meta">
+                <p><Globe size={15} aria-hidden="true" /><span><LanguageNames /></span></p>
+                <p><ShieldCheck size={15} aria-hidden="true" /><span>{w("homeTrust")}{" "}<Link href="/privacy">{w("homePrivacy")}</Link></span></p>
+              </div>
             </div>
-            <ol className="hero-steps" role="list" aria-label={w("draftFlow")}>
-              {complaintSteps.map(([Icon, key]) => (
-                <li key={key}><Icon size={17} aria-hidden="true" />{w(key)}</li>
-              ))}
-            </ol>
+            <StoryShowcase lang={lang} />
           </div>
-          <div className="hero-art">
-            <Image src="/complaint-illustration.webp" alt="" width={1280} height={960} sizes="(max-width: 720px) 100vw, (max-width: 1200px) 45vw, 520px" fetchPriority="high" loading="eager" />
+        </section>
+        <div className="story-runway" aria-hidden="true" />
+      </div>
+
+      <section className="home-process" aria-labelledby="how-it-works">
+        <div className="container home-section">
+          <h2 id="how-it-works" tabIndex={-1}>
+            <span>{w("homeSteps")}</span>
+          </h2>
+          <ol className="home-step-grid" role="list">
+            {steps.map(([Icon, title, description], index) => (
+              <li key={title}>
+                <div className="home-step-node">
+                  <span className="home-step-num" aria-hidden="true">0{index + 1}</span>
+                </div>
+                <div className="home-step-copy">
+                  <h3><Icon size={17} strokeWidth={1.75} aria-hidden="true" />{w(title)}</h3>
+                  <p>{w(description)}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className="home-band" aria-labelledby="home-assistant-title">
+        <div className="container home-section home-assistant">
+          <div className="home-assistant-editorial">
+            <h2 id="home-assistant-title">
+              <span>{w("homeAssistantHeading")}</span>
+            </h2>
+            <p>{w("homeAssistantIntro")}</p>
+            <Link className="home-text-link" href="/assistant">{w("homeFreeform")}<ArrowRight size={16} aria-hidden="true" /></Link>
+            <div className="home-editorial-frame">
+              <Image
+                className="home-editorial-image"
+                src="/complaint-illustration.webp"
+                width={1280}
+                height={960}
+                sizes="(max-width: 900px) 100vw, 420px"
+                alt=""
+              />
+            </div>
+          </div>
+          <div className="home-starters-panel">
+            <h3>{w("startWithPrompt")}</h3>
+            <div className="home-starters">
+              {starters.map(({ id, topic, Icon, title }) => (
+                <Link key={id} data-topic={topic} href={`/assistant?starter=${id}`}>
+                  <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{w(title)}</span>
+                  <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
-      <div className="container">
-        <nav className="home-topics" data-scroll-reveal aria-labelledby="home-topics-title">
-          <div className="section-heading">
-            <h2 id="home-topics-title">{t("Find help by topic", "विषय के अनुसार सहायता पाएँ", "ਵਿਸ਼ੇ ਮੁਤਾਬਕ ਮਦਦ ਲੱਭੋ")}</h2>
-            <Link href="/awareness">{t("Browse the library", "सभी मार्गदर्शिकाएँ", "ਸਾਰੀਆਂ ਗਾਈਡਾਂ")}</Link>
+      <div className="container home-resources">
+        <section className="home-section home-topics-stage" aria-labelledby="home-topics-title">
+          <div className="home-topics-intro">
+            <h2 id="home-topics-title">
+              <span>{w("homeTopics")}</span>
+            </h2>
+            <p>{w("homeTopicsBody")}</p>
+            <Link className="home-text-link" href="/awareness">{w("homeLibrary")}<ArrowRight size={16} aria-hidden="true" /></Link>
           </div>
           <div className="home-topic-grid">
-            {Object.entries(groups).map(([id, [Icon, ...label]]) => (
-              <Link key={id} data-topic={id} href={`/awareness?group=${id}`} aria-labelledby={`topic-title-${id}`} aria-describedby={`topic-description-${id}`}>
-                <span className="topic-icon"><Icon aria-hidden="true" size={21} strokeWidth={1.7} /></span>
-                <span className="home-topic-copy">
-                  <strong id={`topic-title-${id}`}>{t(...label)}</strong>
-                  <span id={`topic-description-${id}`}>{t(...topicDescriptions[id])}</span>
-                </span>
+            {Object.entries(groups).map(([id, [Icon, ...name]], index) => (
+              <Link
+                key={id}
+                className="home-card"
+                data-topic={id}
+                href={`/awareness?group=${id}`}
+                style={{ "--stack-index": index }}
+              >
+                <Icon aria-hidden="true" size={22} strokeWidth={1.8} />
+                <div>
+                  <h3>{t(...name)}</h3>
+                  <p>{w(topicDescriptions[id])}</p>
+                  <ul className="home-card-categories" role="list">
+                    {Object.entries(feedTypes).filter(([, [slug]]) => guideGroups[slug] === id)
+                      .map(([category]) => <li key={category}>{label(category, lang)}</li>)}
+                  </ul>
+                </div>
+                <ArrowRight size={17} aria-hidden="true" />
               </Link>
             ))}
-          </div>
-        </nav>
-
-        <section className="home-assistant" data-scroll-reveal aria-labelledby="home-assistant-title">
-          <div>
-            <div className="home-assistant-icon"><MessageSquareText size={23} aria-hidden="true" /></div>
-            <h2 id="home-assistant-title">{t("AI complaint assistant", "एआई शिकायत सहायक", "ਏਆਈ ਸ਼ਿਕਾਇਤ ਸਹਾਇਕ")}</h2>
-            <p>
-              {t(
-                "Answer one question at a time. The assistant organizes your answers into a draft you can edit and download.",
-                "एक बार में एक सवाल का जवाब दें। सहायक आपके जवाबों से ऐसा मसौदा तैयार करता है जिसे आप संपादित और डाउनलोड कर सकते हैं।",
-                "ਇੱਕ ਵਾਰ ਵਿੱਚ ਇੱਕ ਸਵਾਲ ਦਾ ਜਵਾਬ ਦਿਓ। ਸਹਾਇਕ ਤੁਹਾਡੇ ਜਵਾਬਾਂ ਤੋਂ ਖਰੜਾ ਬਣਾਉਂਦਾ ਹੈ ਜਿਸ ਨੂੰ ਤੁਸੀਂ ਸੋਧ ਅਤੇ ਡਾਊਨਲੋਡ ਕਰ ਸਕਦੇ ਹੋ।",
-              )}
-            </p>
-            <p className="home-ai-note">
-              {t(
-                "When AI is available, it suggests a category from a limited set of keywords. You can change the category when you review your draft.",
-                "एआई उपलब्ध होने पर यह चुनिंदा शब्दों से श्रेणी सुझाता है। मसौदे की समीक्षा करते समय आप श्रेणी बदल सकते हैं।",
-                "ਏਆਈ ਉਪਲਬਧ ਹੋਣ ’ਤੇ ਇਹ ਚੁਣੇ ਹੋਏ ਸ਼ਬਦਾਂ ਤੋਂ ਸ਼੍ਰੇਣੀ ਸੁਝਾਉਂਦਾ ਹੈ। ਖਰੜੇ ਦੀ ਸਮੀਖਿਆ ਕਰਦਿਆਂ ਤੁਸੀਂ ਸ਼੍ਰੇਣੀ ਬਦਲ ਸਕਦੇ ਹੋ।",
-              )}
-            </p>
-          </div>
-          <div className="home-starters">
-            <h3>{w("startWithPrompt")}</h3>
-            {starters.map(({ id, topic, Icon, title }) => (
-              <Link key={id} data-topic={topic} href={`/assistant?starter=${id}`}>
-                <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
-                <span>{w(title)}</span>
-              </Link>
-            ))}
-            <Link className="home-freeform" href="/assistant">
-              {t("Start with your own words", "अपने शब्दों में शुरू करें", "ਆਪਣੇ ਸ਼ਬਦਾਂ ਵਿੱਚ ਸ਼ੁਰੂ ਕਰੋ")}
-            </Link>
           </div>
         </section>
 
-        <section className="home-library" data-scroll-reveal aria-labelledby="home-guides-title">
-          <div className="section-heading">
-            <h2 id="home-guides-title">{t("Cyber safety guides", "साइबर सुरक्षा मार्गदर्शिकाएँ", "ਸਾਈਬਰ ਸੁਰੱਖਿਆ ਗਾਈਡਾਂ")}</h2>
-          </div>
-          <div className="resource-grid">
-            {featuredGuides.map((slug) => {
-              const [title, summary] = guideCopy(slug, lang);
-              const topic = guideGroups[slug];
-              const [Icon, ...category] = groups[topic];
-              return (
-                <Link key={slug} className="awareness-topic" data-topic={topic} href={`/awareness/${slug}`}>
-                  <small className="topic-kind"><Icon size={17} aria-hidden="true" />{t(...category)}</small>
-                  <h3>{title}</h3>
-                  <p>{summary}</p>
-                  <span><BookOpen size={16} aria-hidden="true" />{t("Read guide", "मार्गदर्शिका पढ़ें", "ਗਾਈਡ ਪੜ੍ਹੋ")}</span>
+
+      </div>
+
+      <section className="home-language" aria-labelledby="home-language-title">
+        <div className="container home-section">
+          <div className="lang-editorial">
+            <h2 id="home-language-title">
+              <span>{w("homeLanguages")}</span>
+            </h2>
+            <p>{w("homeLanguagesBody")}</p>
+            <div className="home-language-links">
+              {Object.entries(portalLanguages).map(([code, name]) => (
+                <Link lang={code} key={code} href={`/assistant?lang=${code}`} onClick={() => setLang(code)}>
+                  {name}<ArrowRight size={16} aria-hidden="true" />
                 </Link>
-              );
-            })}
+              ))}
+            </div>
+          </div>
+
+          <div className="lang-showcase-stage" aria-label={w("homeLanguages")}>
+            <div className="lang-mask-window">
+              {Object.entries(portalLanguages).map(([code, name]) => (
+                <div key={code} className="lang-phrase-line" lang={code}>
+                  <span className="lang-code-tag">{name}</span>
+                  <strong>{words("incidentWelcome", code)}</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="container home-resources">
+        <section className="home-library" aria-labelledby="home-guides-title">
+          <div className="section-heading">
+            <div>
+              <h2 id="home-guides-title">
+                <span>{w("homeGuides")}</span>
+              </h2>
+            </div>
+            <div className="home-guides-controls">
+              <button type="button" className="home-guide-nav" aria-label={w("prevGuide")} onClick={() => nudgeGuides(-1)}>
+                <ChevronLeft size={18} aria-hidden="true" />
+              </button>
+              <button type="button" className="home-guide-nav" aria-label={w("nextGuide")} onClick={() => nudgeGuides(1)}>
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+              <Link className="home-text-link" href="/awareness">{w("homeLibrary")}<ArrowRight size={16} aria-hidden="true" /></Link>
+            </div>
+          </div>
+          <div className="home-guides-viewport" ref={guidesViewportRef}>
+            <div className="home-guides-layout">
+              {showcaseGuides.map((slug, index) => {
+                const [title, summary] = guideCopy(slug, lang);
+                const topic = guideGroups[slug];
+                const [Icon, ...category] = groups[topic];
+                return (
+                  <Link
+                    key={slug}
+                    className={"awareness-topic" + (index === 0 ? " home-guide-featured" : "")}
+                    data-topic={topic}
+                    href={`/awareness/${slug}`}
+                  >
+                    <small className="topic-kind"><Icon size={15} aria-hidden="true" />{t(...category)}</small>
+                    <h3>{title}</h3>
+                    <p>{summary}</p>
+                    <span>{w("homeRead")}<ArrowRight size={15} aria-hidden="true" /></span>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
         </section>
       </div>
+
+      <section className="home-faq" aria-labelledby="home-faq-title">
+        <div className="container home-section">
+          <h2 id="home-faq-title">{w("homeFaq")}</h2>
+          <div>
+            {questions.map((question) => (
+              <details key={question}>
+                <summary>{w("homeFaq" + question)}<ChevronDown size={18} aria-hidden="true" /></summary>
+                <p>
+                  {question === "Languages" ? <LanguageNames /> : w("homeFaq" + question + "Answer")}
+                  {question === "Privacy" && <>{" "}<Link href="/privacy">{w("homePrivacy")}</Link></>}
+                  {question === "Report" && <>{" "}<OfficialLink>{w("homeOfficial")}</OfficialLink></>}
+                </p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="home-assembly" aria-labelledby="home-assembly-title">
+        <div className="container home-section home-assembly-grid">
+          <div className="home-assembly-copy">
+            <p className="story-kicker">{w("homeExample")}</p>
+            <h2 id="home-assembly-title">
+              <span>{w("assemblyHeading")}</span>
+            </h2>
+            <p>{w("assemblyBody")}</p>
+            <p className="assembly-disclaimer">{w("homeTrust")}</p>
+          </div>
+
+          <ExampleDocument className="assembly-paper" lang={lang}>
+            <span className="assembly-ready-note">
+              <CheckCircle2 size={16} aria-hidden="true" />{w("assemblyReviewLabel")}
+            </span>
+            <div className="actions">
+              <StartComplaint>{w("homeStart")}</StartComplaint>
+              <OfficialLink>{w("homeOfficial")}</OfficialLink>
+            </div>
+          </ExampleDocument>
+        </div>
+      </section>
+
     </main>
   );
 }

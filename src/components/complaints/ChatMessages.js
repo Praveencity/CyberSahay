@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUpRight, CircleHelp, Paperclip, ShieldCheck } from "lucide-react";
+import { ArrowDown, ArrowUpRight, BookOpen, CircleHelp, Paperclip, PhoneCall, ShieldCheck } from "lucide-react";
 import { financialFraudHelpline, nationalCybercrimePortal, trackCybercrimeReport } from "@/config/reporting";
 import { starters } from "@/config/starters";
 import { label, NOT_APPLICABLE, SKIPPED, UNKNOWN } from "@/lib/complaints/workflow";
@@ -68,12 +68,19 @@ function ReplyText({ text }) {
 
 export default function ChatMessages({
   loadingDraft, loadError, onRetryLoad, starting, messages = [], pending, language, text,
-  canChooseStarter, locked, onSelectStarter, suggestions, canSkip, onSend, w,
+  canChooseStarter, locked, onSelectStarter, onReporting, suggestedStarter, suggestions, canSkip, onSend, w,
 }) {
   const feed = useRef(null);
   const atLatest = useRef(true);
   const wasPending = useRef(false);
+  const [baselineCount, setBaselineCount] = useState(loadingDraft ? null : messages.length);
   const [readingHistory, setReadingHistory] = useState(false);
+
+  if (loadingDraft && baselineCount !== null) {
+    setBaselineCount(null);
+  } else if (!loadingDraft && baselineCount === null) {
+    setBaselineCount(messages.length);
+  }
 
   useLayoutEffect(() => {
     if (pending && !wasPending.current) atLatest.current = true;
@@ -98,8 +105,10 @@ export default function ChatMessages({
   function renderMessage(entry, index) {
     const mine = entry.role?.toLowerCase() === "user";
     const body = special.includes(entry.text) ? label(entry.text, language) : entry.text;
+    const isNew = Boolean(entry.pending) || (baselineCount !== null && index >= baselineCount);
     return (
-      <article key={entry.id || index} className={"chat-message" + (mine ? " mine" : "")} data-pending={entry.pending || undefined}>
+      <article key={entry.id || index} className={"chat-message" + (mine ? " mine" : "")}
+        data-pending={entry.pending || undefined} data-enter={isNew ? "true" : undefined}>
         <span className="sr-only">{w(mine ? "you" : "assistant")}</span>
         {!mine && <span className="chat-avatar" aria-hidden="true"><ShieldCheck size={17} /></span>}
         <div className="chat-message-content">
@@ -123,18 +132,43 @@ export default function ChatMessages({
           {loadingDraft && !loadError && <p role="status">{w("loading")}</p>}
           {starting && (
             <div className="chat-introduction">
-              <span className="chat-welcome-icon"><ShieldCheck size={24} aria-hidden="true" /></span>
-              <h2>{w("incidentWelcome")}</h2>
+              <div className="chat-welcome-head">
+                <span className="chat-welcome-icon"><ShieldCheck size={22} aria-hidden="true" /></span>
+                <h2>{w("incidentWelcome")}</h2>
+              </div>
               <p>{w("workspaceWelcome")}</p>
+              {suggestedStarter && <p id="guide-starter-suggestion" className="chat-starter-note">{w("guideStarterSuggestion")}</p>}
               <div className="chat-starters">
-                {starters.map(({ id, Icon, title, prompt }) => (
-                  <button key={id} type="button" aria-pressed={text === w(prompt)}
-                    disabled={locked || !canChooseStarter} onClick={() => onSelectStarter(prompt)}>
+                {starters.map(({ id, Icon, title, description, prompt }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-labelledby={`starter-title-${id}`}
+                    aria-describedby={`starter-desc-${id}`}
+                    aria-pressed={text === w(prompt)}
+                    data-suggested={id === suggestedStarter || undefined}
+                    disabled={locked || !canChooseStarter}
+                    onClick={() => onSelectStarter(prompt)}
+                  >
                     <Icon size={18} aria-hidden="true" />
-                    <span>{w(title)}</span>
-                    <ArrowUpRight size={14} className="chat-starter-arrow" aria-hidden="true" />
+                    <span className="chat-starter-copy">
+                      <strong id={`starter-title-${id}`}>{w(title)}</strong>
+                      <small id={`starter-desc-${id}`}>{w(description)}</small>
+                    </span>
+                    <ArrowUpRight size={15} className="chat-starter-arrow" aria-hidden="true" />
                   </button>
                 ))}
+              </div>
+              <div className="chat-welcome-guidance">
+                <a href={"tel:" + financialFraudHelpline}>
+                  <PhoneCall size={14} aria-hidden="true" />{w("callFinancialHelpline")}
+                </a>
+                <a href={nationalCybercrimePortal} target="_blank" rel="noopener noreferrer">{w("homeOfficial")}</a>
+                {onReporting && (
+                  <button type="button" onClick={onReporting}>
+                    <BookOpen size={14} aria-hidden="true" />{w("reportingGuide")}
+                  </button>
+                )}
               </div>
             </div>
           )}

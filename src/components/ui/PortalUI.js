@@ -1,18 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   BookOpen,
   LayoutDashboard,
   FolderOpen,
-  FilePenLine,
   MessagesSquare,
   Settings,
-  Plus,
   LogOut,
   Paperclip,
+  ChevronDown,
+  CircleHelp,
+  ClipboardList,
+  Menu,
   Eye,
   EyeOff,
 } from "lucide-react";
@@ -42,11 +43,11 @@ export function Notice({ error, onRetry, retryLabel = "retry", disabled = false 
 }
 
 // Language selector used inside complaint screens.
-export function LanguageSelect({ value, onChange, disabled }) {
+export function LanguageSelect({ value, onChange, disabled, label }) {
   const { w } = useText();
   return (
     <label className="portal-field">
-      {w("lang")}
+      {label || w("lang")}
       <select
         disabled={disabled}
         value={value}
@@ -64,26 +65,39 @@ export function LanguageSelect({ value, onChange, disabled }) {
 
 // Shared sidebar layout for signed-in workspace pages.
 export function Workspace({ children, section }) {
-  const router = useRouter();
   const { w } = useText();
   const [error, setError] = useState("");
 
-  const links = [
-    ["overview", "/dashboard", LayoutDashboard],
-    ["new", "/assistant", Plus],
-    ["evidenceReport", "/complaints/evidence", Paperclip],
-    ["complaints", "/complaints", FolderOpen],
-    ["drafts", "/complaints?filter=drafts", FilePenLine],
-    ["chats", "/complaints?filter=chats", MessagesSquare],
-    ["awareness", "/awareness", BookOpen],
-    ["profile", "/profile", Settings],
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef(null);
+  const sections = [
+    ["rail", [
+      ["overview", "/dashboard", LayoutDashboard],
+      ["complaints", "/complaints", FolderOpen],
+      ["chats", "/complaints?filter=chats", MessagesSquare],
+      ["evidenceReport", "/complaints/evidence", Paperclip, "dashboardEvidence"],
+    ]],
+    ["dashboardResources", [
+      ["reportingGuide", "/help#official-reporting", ClipboardList],
+      ["awareness", "/awareness", BookOpen],
+      ["dashboardHelp", "/help", CircleHelp],
+    ]],
+    ["dashboardAccount", [["profile", "/profile", Settings]]],
   ];
+
+  function closeOnEscape(event) {
+    if (event.key === "Escape" && menuOpen && menuButton.current?.getClientRects().length) {
+      event.preventDefault();
+      setMenuOpen(false);
+      menuButton.current.focus();
+    }
+  }
 
   async function logout() {
     try {
       await api("/api/account", "POST", { action: "logout" });
-      router.replace("/");
-      router.refresh();
+      // Leave the signed-in router cache behind when the session ends.
+      location.replace("/");
     } catch (err) {
       setError(err.message);
     }
@@ -91,23 +105,26 @@ export function Workspace({ children, section }) {
 
   return (
     <main className="portal-shell">
-      <aside className="portal-rail">
-        <div className="portal-rail-title">{w("rail")}</div>
-        <nav aria-label={w("rail")}>
-          {links.map(([key, href, Icon]) => (
-            <Link
-              key={key}
-              aria-current={key === section ? "page" : undefined}
-              href={href}
-            >
-              <Icon size={18} />
-              {w(key)}
-            </Link>
+      <aside className="portal-rail" data-open={menuOpen} onKeyDown={closeOnEscape}>
+        <button className="portal-rail-toggle" ref={menuButton} type="button"
+          aria-expanded={menuOpen} aria-controls="portal-navigation" onClick={() => setMenuOpen(!menuOpen)}>
+          <Menu size={19} aria-hidden="true" />{w("dashboardNavigation")}<ChevronDown size={17} aria-hidden="true" />
+        </button>
+        <nav id="portal-navigation" aria-label={w("dashboardNavigation")}>
+          {sections.map(([title, links]) => (
+            <div className="portal-rail-group" key={title}>
+              <p className="portal-rail-title">{w(title)}</p>
+              {links.map(([key, href, Icon, titleKey]) => (
+                <Link key={key} aria-current={key === section ? "page" : undefined} href={href}
+                  onClick={() => setMenuOpen(false)}>
+                  <Icon size={18} aria-hidden="true" />{w(titleKey || key)}
+                </Link>
+              ))}
+              {title === "dashboardAccount" && (
+                <button type="button" onClick={logout}><LogOut size={18} aria-hidden="true" />{w("logout")}</button>
+              )}
+            </div>
           ))}
-          <button type="button" onClick={logout}>
-            <LogOut size={18} />
-            {w("logout")}
-          </button>
         </nav>
         <Notice error={error} />
       </aside>
@@ -117,33 +134,37 @@ export function Workspace({ children, section }) {
 }
 
 // Form field wrapper with a show/hide toggle for password inputs.
-export function Field({ label, type, ...props }) {
+export function Field({ label, type, id, visibilityLabels, ...props }) {
+  const autoId = useId();
+  const inputId = id || autoId;
   const { t } = useLanguage();
   const [visible, setVisible] = useState(false);
   const isPassword = type === "password";
-  const toggleLabel = visible
+  const toggleLabel = visibilityLabels?.[visible ? 1 : 0] ?? (visible
     ? t("Hide password", "पासवर्ड छिपाएँ", "ਪਾਸਵਰਡ ਲੁਕਾਓ")
-    : t("Show password", "पासवर्ड दिखाएँ", "ਪਾਸਵਰਡ ਦਿਖਾਓ");
+    : t("Show password", "पासवर्ड दिखाएँ", "ਪਾਸਵਰਡ ਦਿਖਾਓ"));
 
   return (
-    <label className="portal-field">
-      {label}
+    <div className="portal-field">
+      <label htmlFor={inputId}>{label}</label>
       {isPassword ? (
         <span className="portal-password-wrap">
-          <input type={visible ? "text" : "password"} {...props} />
+          <input id={inputId} type={visible ? "text" : "password"} {...props} />
           <button
             type="button"
             className="portal-password-toggle"
             aria-label={toggleLabel}
+            aria-controls={inputId}
             aria-pressed={visible}
+            disabled={props.disabled}
             onClick={() => setVisible((prev) => !prev)}
           >
             {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
           </button>
         </span>
       ) : (
-        <input type={type} {...props} />
+        <input id={inputId} type={type} {...props} />
       )}
-    </label>
+    </div>
   );
 }

@@ -1,10 +1,10 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ClipboardList, Clock3, FileText, Paperclip, ShieldCheck } from "lucide-react";
+import { Check, ClipboardList, Clock3, FileText, Paperclip, ShieldCheck } from "lucide-react";
 import { financialFraudHelpline } from "@/config/reporting";
 import { useResource } from "@/hooks/useResource";
-import { displayFact, sortTimeline } from "@/lib/complaints/assistance";
+import { displayFact, hasFact, sortTimeline } from "@/lib/complaints/assistance";
 import { normalizeDate } from "@/lib/complaints/formatting";
 import { label } from "@/lib/complaints/workflow";
 
@@ -91,6 +91,33 @@ function ComplainantDetails({ complaint, onSave, disabled, w }) {
   );
 }
 
+function PreparationSteps({ complaint, view, issuesCount, w }) {
+  const hasDescription = hasFact(complaint?.answers?.description);
+  const detailsDone = Boolean(view?.ready && view.importantMissing.length === 0 && issuesCount === 0);
+  const reviewed = Boolean(view?.state?.reviewed || complaint?.status === "DOCUMENT_GENERATED");
+  const downloaded = complaint?.status === "DOCUMENT_GENERATED";
+  const stages = [
+    ["describeStep", hasDescription, !hasDescription],
+    ["collectStep", detailsDone, hasDescription && !detailsDone],
+    ["reviewStep", reviewed, Boolean(view?.ready && !reviewed)],
+    ["downloadStep", downloaded, Boolean(reviewed && !downloaded)],
+  ];
+  return (
+    <section className="incident-progress" aria-label={w("draftFlow")}>
+      <ol>
+        {stages.map(([key, complete, active], idx) => (
+          <li key={key} data-state={complete ? "done" : active ? "active" : "pending"}>
+            <span className="incident-step-dot" aria-hidden="true">
+              {complete ? <Check size={12} strokeWidth={2.5} /> : idx + 1}
+            </span>
+            <span>{w(key)}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 function IncidentOverview({ complaint, view, onSave, onPreview, complaintHref, disabled, w }) {
   const { category, language, answers } = complaint;
   const uncertain = (view.state.pending || []).filter((field) => view.fields.includes(field) && !view.state.conflicts?.[field]);
@@ -110,6 +137,7 @@ function IncidentOverview({ complaint, view, onSave, onPreview, complaintHref, d
 
   return (
     <>
+      <PreparationSteps complaint={complaint} view={view} issuesCount={issues.length} w={w} />
       {(category !== "other" || view.state.categoryConfirmed) && <div className="incident-category">
         <small>{w(view.state.categoryConfirmed ? "confirmedCategory" : "suggestedCategory")}</small>
         <h3>{label(category, language)}</h3>
@@ -319,12 +347,12 @@ export default function IncidentPanel({ complaint, view, files, tab, onTab, onSa
 
   return (
     <>
-      <div className="incident-tabs" role="tablist" aria-label={w("incidentWorkspace")}>
+      <div className="incident-tabs" role="tablist" aria-label={w("details")}>
         {tabs.map(([key, title, Icon], index) => (
           <button key={key} type="button" role="tab" id={id + "-" + key}
             aria-controls={id + "-panel-" + key} aria-selected={tab === key} tabIndex={tab === key ? 0 : -1}
             onClick={() => onTab(key)} onKeyDown={(e) => navigateTabs(e, index)}>
-            <Icon size={16} aria-hidden="true" />
+            <Icon size={14} aria-hidden="true" />
             {w(title)}
             {key === "actions" && urgent && <span className="urgent-tab-dot"><span className="sr-only">{w("priorityUrgent")}</span></span>}
           </button>

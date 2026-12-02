@@ -1,5 +1,5 @@
 import "./globals.css";
-import { Header, Footer } from "../components/layout/SiteShell";
+import { Header, Footer, SiteAccountProvider } from "../components/layout/SiteShell";
 import { LanguageProvider } from "../components/layout/LanguageProvider";
 
 // Default metadata applies across the app. Pages can supply their own titles.
@@ -9,12 +9,12 @@ export const metadata = {
     template: "%s | CyberSahay",
   },
   description:
-    "Independent multilingual workspace to organize cybercrime incident details, browse safety guides, and download a structured complaint PDF.",
+    "Describe a cybercrime incident in your language and use AI-assisted guidance to prepare, review and download a complaint draft.",
   applicationName: "CyberSahay",
   openGraph: {
     title: "CyberSahay | Cybercrime Complaint Assistance",
     description:
-      "Prepare and review a multilingual cybercrime complaint in English, Hindi, Hinglish, or Punjabi.",
+      "Multilingual assistance to prepare, review and download a cybercrime complaint draft.",
     type: "website",
     siteName: "CyberSahay",
   },
@@ -22,7 +22,7 @@ export const metadata = {
     card: "summary",
     title: "CyberSahay | Cybercrime Complaint Assistance",
     description:
-      "Prepare and review a multilingual cybercrime complaint in English, Hindi, Hinglish, or Punjabi.",
+      "Multilingual assistance to prepare, review and download a cybercrime complaint draft.",
   },
 };
 
@@ -32,12 +32,14 @@ export default function Layout({ children }) {
     <html lang="en">
       <body>
         <LanguageProvider>
-          <a className="skip" href="#content">
-            Skip to content
-          </a>
-          <Header />
-          <div id="content" tabIndex={-1}>{children}</div>
-          <Footer />
+          <SiteAccountProvider>
+            <a className="skip" href="#content">
+              Skip to content
+            </a>
+            <Header />
+            <div id="content" tabIndex={-1}>{children}</div>
+            <Footer />
+          </SiteAccountProvider>
         </LanguageProvider>
       </body>
     </html>
