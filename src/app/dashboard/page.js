@@ -1,5 +1,5 @@
-import ComplaintList from "../../components/complaints/ComplaintList";
+import ComplaintDashboard from "../../components/complaints/ComplaintDashboard";
 
 export default function DashboardPage() {
-  return <ComplaintList overview />;
+  return <ComplaintDashboard />;
 }

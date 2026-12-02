@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { History, PanelRightOpen, ShieldAlert, X } from "lucide-react";
+import { History, PanelRightClose, PanelRightOpen, ShieldAlert, X } from "lucide-react";
 import { evidenceFilename } from "@/config/evidence";
 import { starters } from "@/config/starters";
 import { useResource } from "@/hooks/useResource";
@@ -15,14 +15,14 @@ import ChatMessages from "./ChatMessages";
 import ComplaintPreviewDialog from "./ComplaintPreviewDialog";
 import IncidentPanel from "./IncidentPanel";
 import SubmissionGuide from "./SubmissionGuide";
-import { assistanceView } from "@/lib/complaints/assistance";
+import { hasFact, assistanceView } from "@/lib/complaints/assistance";
 import { words } from "@/locales/portal";
-import { LanguageSelect, Notice } from "../ui/PortalUI";
+import { Notice } from "../ui/PortalUI";
 import "./assistant.css";
 
-export default function ComplaintAssistant({ initialId, initialStarter }) {
+export default function ComplaintAssistant({ initialId, initialStarter, suggestedStarter }) {
   const router = useRouter();
-  const { t: translate, lang, setLang } = useText();
+  const { t: translate, lang } = useText();
   const list = useResource("/api/complaints?stats=0&titles=1");
   const existing = useResource(
     initialId ? "/api/complaints/" + encodeURIComponent(initialId) : null,
@@ -67,14 +67,52 @@ export default function ComplaintAssistant({ initialId, initialStarter }) {
   const locked = busy || conflict || loadingDraft;
   const canChooseStarter = !text.trim() || starters.some(({ prompt }) => text === w(prompt));
 
+  const draftKey = currentComplaint?.id || "new";
+  const [panelPreference, setPanelPreference] = useState({ key: draftKey, open: null });
+  const hasUsefulIncidentInfo = Boolean(
+    currentComplaint && view && (
+      view.ready ||
+      hasFact(answers.description) ||
+      currentComplaint.category !== "other" ||
+      view.related.length > 0 ||
+      view.confirmed.length > 0 ||
+      view.conflicts.length > 0 ||
+      view.state.categoryConfirmed ||
+      view.actions.length > 0 ||
+      files.length > 0 ||
+      (view.state.timeline?.length > 0) ||
+      (view.state.pending?.length > 0)
+    ),
+  );
+  const panelOpen = (panelPreference.key === draftKey ? panelPreference.open : null) ?? hasUsefulIncidentInfo;
+
+  function openReporting() {
+    setReportingOpen(true);
+    reportingDialog.current?.showModal();
+  }
+
   function openDetails(nextTab = tab) {
     setTab(nextTab);
-    if (!incidentPanelRef.current?.getClientRects().length) {
-      setDetailsOpen(true);
-      detailsDialog.current?.showModal();
-    } else {
+    if (window.matchMedia("(min-width: 1024px)").matches) {
+      setPanelPreference({ key: draftKey, open: true });
       requestAnimationFrame(() => incidentPanelRef.current?.querySelector('[aria-selected="true"]')?.focus());
+      return;
     }
+    setDetailsOpen(true);
+    detailsDialog.current?.showModal();
+  }
+
+  function toggleDetails() {
+    if (window.matchMedia("(min-width: 1024px)").matches) {
+      const nextOpen = !panelOpen;
+      setPanelPreference({ key: draftKey, open: nextOpen });
+      if (nextOpen) {
+        requestAnimationFrame(() => incidentPanelRef.current?.querySelector('[aria-selected="true"]')?.focus());
+      }
+      return;
+    }
+    setDetailsOpen(true);
+    detailsDialog.current?.showModal();
   }
 
   function openPreview() {
@@ -256,11 +294,8 @@ export default function ComplaintAssistant({ initialId, initialStarter }) {
     }
   }
 
-  async function changeLanguage(value) {
-    if (!currentComplaint) {
-      setLang(value);
-      return;
-    }
+  async function changeConversationLanguage(value) {
+    if (locked || !currentComplaint) return;
     setBusy(true);
     setError("");
     try {
@@ -268,7 +303,7 @@ export default function ComplaintAssistant({ initialId, initialStarter }) {
         conversationLanguage: value,
         version: currentComplaint.version,
       });
-      await setLang(value, () => updateStoredComplaint(result.complaint));
+      updateStoredComplaint(result.complaint);
     } catch (e) {
       setError(e.message);
       if (e.status === 409) {
@@ -285,28 +320,24 @@ export default function ComplaintAssistant({ initialId, initialStarter }) {
   };
 
   return (
-    <main className="conversation-workspace" lang={language}>
+    <main className="conversation-workspace" data-state={starting ? "initial" : "active"} data-incident-open={panelOpen ? "true" : "false"} lang={language}>
       <ChatHistory dialogRef={historyDialog} listData={list.data} listError={list.error}
         onReload={list.reload} currentComplaint={currentComplaint} language={language}
-        onReporting={() => {
-          setReportingOpen(true);
-          reportingDialog.current?.showModal();
-        }} onStartRecord={startRecord} locked={locked} w={w} />
+        onReporting={openReporting} onStartRecord={startRecord} onLanguageChange={changeConversationLanguage} locked={locked} w={w} />
 
       <div className="conversation-thread">
-        <header className="chat-header">
+        <header className="workspace-heading chat-header">
           <button className="chat-icon chat-nav-trigger" type="button" aria-label={w("chats")}
             aria-haspopup="dialog" aria-controls="chat-history" onClick={() => historyDialog.current?.showModal()}>
             <History size={20} aria-hidden="true" />
           </button>
           <div className="chat-header-title">
-            <h1><span className="chat-desktop-title">{w("chatTitle")}</span><span className="chat-mobile-title">{w("workspaceTitle")}</span></h1>
+            <h1>{w("homeNavAssistant")}</h1>
             <p>{w("chatAiDisclosure")}</p>
           </div>
-          <LanguageSelect value={language} onChange={changeLanguage} disabled={locked} />
           <button type="button" className="chat-icon incident-mobile-trigger" aria-label={w("details")}
-            aria-haspopup="dialog" aria-controls="complaint-details" onClick={() => openDetails()}>
-            <PanelRightOpen size={20} aria-hidden="true" />
+            aria-expanded={panelOpen} aria-controls="complaint-details" onClick={toggleDetails}>
+            {panelOpen ? <PanelRightClose size={20} aria-hidden="true" /> : <PanelRightOpen size={20} aria-hidden="true" />}
           </button>
         </header>
         {urgent.length > 0 && <div className="chat-urgent">
@@ -317,6 +348,7 @@ export default function ComplaintAssistant({ initialId, initialStarter }) {
         <ChatMessages loadingDraft={loadingDraft} loadError={existing.error} onRetryLoad={existing.reload}
           starting={starting} messages={currentComplaint?.messages} pending={pending} language={language}
           text={text} canChooseStarter={canChooseStarter} locked={locked}
+          suggestedStarter={suggestedStarter} onReporting={openReporting}
           onSelectStarter={(prompt) => {
             setStarter(prompt);
             setTypedText(null);
@@ -331,8 +363,14 @@ export default function ComplaintAssistant({ initialId, initialStarter }) {
           onRetry={() => send(failed.text, { attachment: failed.attachment })} onSend={send} w={w} />
       </div>
 
-      <aside className="incident-sidebar" ref={incidentPanelRef} aria-label={w("incidentWorkspace")}>
-        <header className="incident-sidebar-header"><h2>{w("incidentWorkspace")}</h2></header>
+      <aside className="incident-sidebar" ref={incidentPanelRef} hidden={!panelOpen} aria-labelledby="incident-sidebar-title">
+        <header className="workspace-heading incident-sidebar-header">
+          <h2 id="incident-sidebar-title">{w("details")}</h2>
+          <button type="button" className="chat-icon incident-collapse-btn"
+            onClick={() => setPanelPreference({ key: draftKey, open: false })} aria-label={w("hideDetails")}>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </header>
         <IncidentPanel {...incidentProps} />
       </aside>
 

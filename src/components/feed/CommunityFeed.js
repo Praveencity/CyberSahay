@@ -253,6 +253,12 @@ export default function CommunityFeed() {
         )}
       </p>
 
+      <p className="feed-disclosure">{t(
+        "Community reports are unverified accounts shared by members. Official reporting happens through the authorities.",
+        "सदस्य अपने अनुभव साझा करते हैं। इनका स्वतंत्र सत्यापन नहीं हुआ है। आधिकारिक रिपोर्ट संबंधित प्राधिकरण के पास दर्ज होती है।",
+        "ਭਾਈਚਾਰੇ ਦੇ ਮੈਂਬਰ ਆਪਣੇ ਤਜਰਬੇ ਸਾਂਝੇ ਕਰਦੇ ਹਨ। ਇਨ੍ਹਾਂ ਦੀ ਸੁਤੰਤਰ ਪੁਸ਼ਟੀ ਨਹੀਂ ਹੋਈ ਹੈ। ਅਧਿਕਾਰਤ ਰਿਪੋਰਟ ਸਬੰਧਤ ਅਧਿਕਾਰੀਆਂ ਕੋਲ ਦਰਜ ਹੁੰਦੀ ਹੈ।",
+      )}</p>
+
       <div className="feed-controls" role="search">
         <label>
           {t("Search reports", "रिपोर्ट खोजें", "ਰਿਪੋਰਟਾਂ ਖੋਜੋ")}

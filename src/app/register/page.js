@@ -1,5 +1,7 @@
-import { Auth } from "../../components/account/AccountPortal";
+import Auth from "@/components/account/Auth";
+import { authReturnPath } from "@/lib/account-validation";
 
-export default function RegisterPage() {
-  return <Auth register />;
+export default async function RegisterPage({ searchParams }) {
+  const { next } = await searchParams;
+  return <Auth register returnPath={authReturnPath(next)} />;
 }

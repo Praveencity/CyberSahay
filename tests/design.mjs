@@ -31,17 +31,17 @@ try {
         "/assistant": ".chat-introduction",
         "/awareness/payment-and-investment-fraud": ".guide-heading",
         "/awareness": ".library-hero",
-        "/": ".hero-copy",
+        "/": ".home-intro",
       }[path]);
       await page.emulateMedia({ reducedMotion: "no-preference" });
-      assert.equal(await animatedIntro.evaluate((el) => getComputedStyle(el).animationName), path === "/assistant" ? "none" : "enter-content");
+      assert.equal(await animatedIntro.evaluate((el) => getComputedStyle(el).animationName), path === "/assistant" ? "none" : path === "/" ? "fade-up" : "enter-content");
       await page.emulateMedia({ reducedMotion: "reduce" });
       assert.equal(await animatedIntro.evaluate((el) => getComputedStyle(el).animationName), "none");
       await page.emulateMedia({ reducedMotion: "no-preference" });
       if (path === "/assistant") {
         const workspace = page.locator(".conversation-workspace");
         const reply = page.locator("textarea");
-        assert.ok((await workspace.boundingBox()).width >= width - 1);
+        assert.ok(await workspace.evaluate((el) => Math.abs(el.getBoundingClientRect().width - document.body.clientWidth) <= 1));
         const emptyReplyHeight = (await reply.boundingBox()).height;
         assert.equal(await reply.getAttribute("rows"), "1");
         assert.ok(emptyReplyHeight <= 80);
@@ -67,8 +67,12 @@ try {
         if (width >= 1180) {
           await page.locator(".conversation-controls").getByText("Your saved conversations will appear here.").waitFor();
           const details = page.locator(".incident-sidebar");
+          assert.equal(await details.isVisible(), false);
+          await page.getByRole("button", { name: "Complaint details", exact: true }).click();
           await details.getByText("Describe your incident to build your incident summary.").waitFor();
           assert.equal(await details.getByRole("progressbar").count(), 0);
+          await details.getByRole("button", { name: "Hide panel", exact: true }).click();
+          assert.equal(await details.isVisible(), false);
         } else {
           const history = page.getByRole("dialog", { name: "Chat history" });
           assert.equal(await history.isVisible(), false);
@@ -95,32 +99,20 @@ try {
         );
       }
       if (path === "/") {
-        const artwork = page.locator(".hero-art");
-        assert.equal(await artwork.evaluate((el) => getComputedStyle(el).animationName), "enter-art");
+        const example = page.getByRole("region", { name: "From conversation to complaint" });
+        assert.equal(await example.locator("blockquote").count(), 1);
+        assert.equal(await example.locator(".story-pane-facts dt").count(), 5);
         assert.equal(await page.locator(".home-starters").getByRole("link", { name: "A suspicious message" }).getAttribute("href"), "/assistant?starter=message");
         await page.emulateMedia({ reducedMotion: "reduce" });
-        const measureHero = () => page.locator(".hero").evaluate(async (hero) => {
-          await document.fonts.ready;
-          const title = getComputedStyle(hero.querySelector("h1"));
-          return { font: title.fontSize, line: title.lineHeight, height: hero.offsetHeight };
-        });
-        const english = await measureHero();
-        for (const language of ["hi-Latn", "hi", "pa", "en"]) {
-          await page.locator("header select").selectOption(language);
-          await page.waitForFunction((value) => document.documentElement.lang === value, language);
-          const translated = await measureHero();
-          assert.equal(translated.font, english.font);
-          assert.equal(translated.line, english.line);
-          if (width >= 961) assert.ok(Math.abs(translated.height - english.height) <= 1, language);
-        }
+        assert.equal(await page.locator(".story-runway").isVisible(), false);
+        assert.equal(await example.locator(".story-pane-draft").isVisible(), true);
         await page.emulateMedia({ reducedMotion: "no-preference" });
-        const guides = page.locator(".home-library");
-        await guides.evaluate((el) => el.scrollIntoView({ block: "start" }));
-        await page.locator(".home-library[data-revealed]").waitFor();
-        assert.equal(await guides.evaluate((el) => getComputedStyle(el).animationName), "enter-content");
-        await page.emulateMedia({ reducedMotion: "reduce" });
-        assert.equal(await guides.evaluate((el) => getComputedStyle(el).animationName), "none");
-        await page.emulateMedia({ reducedMotion: "no-preference" });
+
+        const footer = page.locator("footer.foot");
+        assert.equal(await footer.locator(".foot-brand").isVisible(), true);
+        assert.equal(await footer.getAttribute("data-variant"), null);
+        assert.ok(await footer.getByText(new RegExp(String(new Date().getFullYear()))).isVisible());
+        assert.ok(await footer.getByRole("button", { name: "Back to top" }).isVisible());
       }
       if (path.includes("payment-and")) {
         const checklist = page.getByRole("region", { name: "Your action checklist" });

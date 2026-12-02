@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { passwordRuleError, validAccountName, validPassword } from "@/lib/account-validation";
 import {
   clearSession,
   current,
@@ -31,12 +32,11 @@ async function registerUser(data) {
     return Response.json({ error: "Invalid email address." }, { status: 400 });
   }
 
-  if (typeof data.password !== "string" || data.password.length < 12 || data.password.length > 256) {
-    return Response.json({ error: "Use a password of 12 to 256 characters." }, { status: 400 });
+  if (!validPassword(data.password, true)) {
+    return Response.json({ error: passwordRuleError }, { status: 400 });
   }
 
-  const name = typeof data.name === "string" ? data.name.trim() : "";
-  if (!name || data.name.length > 100) {
+  if (!validAccountName(data.name)) {
     return Response.json({ error: "Invalid field." }, { status: 400 });
   }
 
@@ -50,7 +50,7 @@ async function registerUser(data) {
     user = await db.user.create({
       data: {
         email,
-        name,
+        name: data.name.trim(),
         passwordHash: await hash(data.password),
         language: lang,
       },
@@ -72,8 +72,8 @@ async function loginUser(data) {
     return Response.json({ error: "Invalid email address." }, { status: 400 });
   }
 
-  if (typeof data.password !== "string" || data.password.length < 1 || data.password.length > 256) {
-    return Response.json({ error: "Use a password of 12 to 256 characters." }, { status: 400 });
+  if (!validPassword(data.password)) {
+    return Response.json({ error: passwordRuleError }, { status: 400 });
   }
 
   const user = await db.user.findUnique({ where: { email } });
@@ -90,8 +90,7 @@ async function loginUser(data) {
 }
 
 async function updateProfile(user, data) {
-  const name = typeof data.name === "string" ? data.name.trim() : "";
-  if (!name || data.name.length > 100) {
+  if (!validAccountName(data.name)) {
     return Response.json({ error: "Invalid field." }, { status: 400 });
   }
 
@@ -101,15 +100,15 @@ async function updateProfile(user, data) {
 
   const updatedUser = await db.user.update({
     where: { id: user.id },
-    data: { name, language: data.language },
+    data: { name: data.name.trim(), language: data.language },
     select: publicFields,
   });
   return Response.json({ user: updatedUser });
 }
 
 async function verifyCurrentPassword(userId, password) {
-  if (typeof password !== "string" || password.length < 1 || password.length > 256) {
-    return { error: "Use a password of 12 to 256 characters.", status: 400 };
+  if (!validPassword(password)) {
+    return { error: passwordRuleError, status: 400 };
   }
 
   const record = await db.user.findUniqueOrThrow({ where: { id: userId } });
@@ -147,8 +146,8 @@ async function changePassword(user, data) {
     return Response.json({ error: check.error }, { status: check.status });
   }
 
-  if (typeof data.newPassword !== "string" || data.newPassword.length < 12 || data.newPassword.length > 256) {
-    return Response.json({ error: "Use a password of 12 to 256 characters." }, { status: 400 });
+  if (!validPassword(data.newPassword, true)) {
+    return Response.json({ error: passwordRuleError }, { status: 400 });
   }
 
   // Incrementing sessionVersion invalidates all older cookies on other devices.

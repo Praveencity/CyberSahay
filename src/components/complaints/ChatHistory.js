@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, FolderOpen, LayoutDashboard, MessageCircle, Paperclip, Plus, X } from "lucide-react";
+import { BookOpen, FileStack, FolderOpen, LayoutDashboard, MessageCircle, Paperclip, Plus, X } from "lucide-react";
 import { hasFact } from "@/lib/complaints/assistance";
 import { label } from "@/lib/complaints/workflow";
-import { Notice } from "../ui/PortalUI";
+import { LanguageSelect, Notice } from "../ui/PortalUI";
 
 export default function ChatHistory({
-  dialogRef, listData, listError, onReload, currentComplaint, language, onReporting, onStartRecord, locked, w,
+  dialogRef, listData, listError, onReload, currentComplaint, language, onReporting, onStartRecord, onLanguageChange, locked, w,
 }) {
   const recent = [
     ...(currentComplaint ? [currentComplaint] : []),
@@ -26,8 +26,13 @@ export default function ChatHistory({
     return (
       <>
         <a className="portal-primary chat-new" href="/assistant"><Plus size={17} aria-hidden="true" />{w("newChat")}</a>
+        {currentComplaint && (
+          <div className="chat-language">
+            <LanguageSelect label={w("conversationLanguage")} value={language} onChange={onLanguageChange} disabled={locked} />
+          </div>
+        )}
         <nav className="chat-recent" aria-label={w("recentChats")}>
-          <h2>{w("recentChats")}</h2>
+          <h3>{w("recentChats")}</h3>
           <Notice error={listError} onRetry={onReload} />
           {!listData && !listError && !recent.length && <p role="status">{w("loading")}</p>}
           {listData && !recent.length && <p>{w("historyHint")}</p>}
@@ -51,6 +56,7 @@ export default function ChatHistory({
               dialogRef.current?.close();
               onStartRecord();
             }}>{w("startRecord")}</button>}
+          <Link href="/complaints"><FileStack size={17} aria-hidden="true" />{w("complaints")}</Link>
           <Link href="/complaints?filter=drafts"><FolderOpen size={17} aria-hidden="true" />{w("drafts")}</Link>
           <a href="/dashboard"><LayoutDashboard size={17} aria-hidden="true" />{w("overview")}</a>
         </nav>
@@ -60,9 +66,9 @@ export default function ChatHistory({
 
   return (
     <>
-      <aside className="conversation-controls" aria-label={w("workspaceTitle")}>
-        <p className="chat-sidebar-title">{w("workspaceTitle")}</p>
-        {navigation()}
+      <aside className="conversation-controls" aria-labelledby="chat-sidebar-title">
+        <header className="workspace-heading"><h2 id="chat-sidebar-title">{w("workspaceTitle")}</h2></header>
+        <div className="chat-drawer-navigation">{navigation()}</div>
       </aside>
       <dialog ref={dialogRef} id="chat-history" className="conversation-panel conversation-sidebar" aria-labelledby="chat-history-title">
         <header className="conversation-panel-heading">

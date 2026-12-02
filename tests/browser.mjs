@@ -11,8 +11,8 @@ const browser = await chromium.launch({
 });
 try {
   for (const [width, locale, heading] of [
-    [1366, "hi", "साइबर अपराध की शिकायत बनाएँ।"],
-    [390, "pa", "ਸਾਈਬਰ ਅਪਰਾਧ ਦੀ ਸ਼ਿਕਾਇਤ ਤਿਆਰ ਕਰੋ।"],
+    [1366, "hi", "साइबर अपराध की शिकायत तैयार करें"],
+    [390, "pa", "ਸਾਈਬਰ ਅਪਰਾਧ ਦੀ ਸ਼ਿਕਾਇਤ ਤਿਆਰ ਕਰੋ"],
   ]) {
     const context = await browser.newContext({
       baseURL,
@@ -21,6 +21,7 @@ try {
     const page = await context.newPage();
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     const password = randomUUID();
+    const email = "browser-" + randomUUID() + "@example.invalid";
     const runtimeErrors = [];
     page.on("pageerror", (error) => runtimeErrors.push(error.message));
     try {
@@ -33,15 +34,13 @@ try {
         ),
       );
       await page.locator("header select").selectOption("en");
-      await page
+      await page.locator(".home-hero")
         .getByRole("link", { name: "Start a complaint", exact: true })
         .click();
       await page.waitForURL("**/login?**");
       await page.getByRole("link", { name: "Create account" }).click();
       await page.locator("[name=name]").fill("Browser test");
-      await page
-        .locator("[name=email]")
-        .fill("browser-" + randomUUID() + "@example.invalid");
+      await page.locator("[name=email]").fill(email);
       await page.locator("[name=password]").fill(password);
       await page.locator("[name=confirm]").fill("deliberate mismatch");
       await page.getByRole("button", { name: "Create account" }).click();
@@ -71,6 +70,12 @@ try {
         .getByRole("log")
         .getByText(description, { exact: true })
         .waitFor();
+      const draftUrl = page.url();
+      await page.goto("/");
+      await page.locator(".home-hero").getByRole("link", { name: "Resume a draft" }).click();
+      await page.waitForURL("**/complaints?filter=drafts");
+      await page.locator(".portal-report-list").getByRole("link", { name: "Continue" }).first().waitFor();
+      await page.goto(draftUrl);
       const previewArea = width < 600
         ? page.getByRole("dialog", { name: "Complaint details" })
         : page.locator(".incident-sidebar");
@@ -82,7 +87,8 @@ try {
       const documentLanguage = preview.getByLabel("Document language");
       await documentLanguage.selectOption("hi");
       await preview.locator("[lang=hi]").first().waitFor();
-      assert.equal(await page.locator(".chat-header select").inputValue(), "en");
+      assert.equal(await page.locator(".mast select").inputValue(), "en");
+      assert.equal(await page.locator(".conversation-workspace").getAttribute("lang"), "en");
       await documentLanguage.selectOption("en");
       await preview.locator("[lang=en]").first().waitFor();
       await preview.getByRole("button", { name: "Copy text", exact: true }).click();
@@ -136,10 +142,27 @@ try {
       await page.locator(".portal-stats a[href*=generated]").click();
       await page.waitForURL("**/complaints?filter=generated");
       await page.locator(".portal-report-list").getByText("Document generated").waitFor();
+      if (width <= 960) {
+        await page.getByRole("button", { name: "Workspace navigation" }).click();
+      }
       await page.getByRole("link", { name: "Profile", exact: true }).click();
       await page.getByLabel("Full name").fill("Updated browser test");
       await page.getByRole("button", { name: "Save changes" }).click();
       await page.getByText("Changes saved.", { exact: true }).waitFor();
+      await context.request.post("/api/account", {
+        headers: { Origin: new URL(baseURL).origin },
+        data: { action: "logout" },
+      });
+      await page.goto("/");
+      await page.locator(".home-language-links a[lang=pa]").click();
+      await page.waitForURL("**/login?**");
+      await page.getByRole("heading", { level: 1 }).waitFor();
+      await page.locator("[name=email]").fill(email);
+      await page.locator("[name=password]").fill(password);
+      await page.locator("form button.portal-primary").click();
+      await page.waitForURL("**/assistant?lang=pa");
+      await page.waitForFunction(() => document.querySelector(".conversation-workspace")?.lang === "pa");
+      assert.equal(await page.locator(".mast select").inputValue(), "pa");
       assert.deepEqual(runtimeErrors, []);
       console.log("Passed authenticated complaint journey at " + width + "px");
     } finally {

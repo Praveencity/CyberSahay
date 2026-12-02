@@ -8,8 +8,25 @@ import {
   validLanguage,
   verifySession,
 } from "../src/lib/session.js";
+import { accountLimits, authReturnPath, validAccountName, validPassword } from "../src/lib/account-validation.js";
 import { draftReply, generateFormalNarrative } from "../src/lib/ai.js";
 import { buildComplaintDocument, formatComplaintText } from "../src/lib/complaints/document.js";
+
+test("shared account rules preserve the password policy and protected return paths", () => {
+  assert.equal(validPassword("legacy"), true);
+  assert.equal(validPassword("legacy", true), false);
+  assert.equal(validPassword("x".repeat(accountLimits.passwordMin), true), true);
+  assert.equal(validPassword("x".repeat(accountLimits.passwordMax + 1)), false);
+  assert.equal(validAccountName("   "), false);
+  assert.equal(validAccountName("x".repeat(accountLimits.name + 1)), false);
+
+  assert.equal(authReturnPath("/assistant?suggest=message"), "/assistant?suggest=message");
+  assert.equal(authReturnPath("/complaints/test?edit=1"), "/complaints/test?edit=1");
+  assert.equal(authReturnPath("/admin/"), "/admin");
+  for (const next of ["https://example.com/assistant", "//example.com/assistant", "//[", "/login", "/assistant/../../external", ["/assistant"]]) {
+    assert.equal(authReturnPath(next), "/dashboard");
+  }
+});
 
 test("session signing and verification enforce AUTH_SECRET, expiry, and integrity", (t) => {
   const prevSecret = process.env.AUTH_SECRET;
