@@ -1,4 +1,4 @@
-import { Auth } from "../../components/account/Account";
+import { Auth } from "../../components/account/AccountPortal";
 
 export default function LoginPage() {
   return <Auth />;

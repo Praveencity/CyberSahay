@@ -2,10 +2,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { FileText, Files, FileCheck2, Plus, FolderOpen, Search, Trash2, X } from "lucide-react";
-import { api, Notice, useResource, useText, Workspace } from "../ui/shared";
-import { label } from "@/lib/workflow";
+import { api } from "@/lib/api";
+import { useResource } from "@/hooks/useResource";
+import { useText } from "@/hooks/useText";
+import { Notice, Workspace } from "../ui/PortalUI";
+import { label } from "@/lib/complaints/workflow";
 
-export default function Listing({ overview = false, filter }) {
+export default function ComplaintList({ overview = false, filter }) {
   const { lang, t, w } = useText();
   const query = new URLSearchParams();
   if (["drafts", "generated"].includes(filter)) {
@@ -197,7 +200,7 @@ export default function Listing({ overview = false, filter }) {
                         <h3>{label(complaint.category, lang)}</h3>
                         <dl>
                           <div><dt>{w("ref")}</dt><dd>{reference}</dd></div>
-                          <div><dt>{w("created")}</dt><dd>{new Date(complaint.createdAt).toLocaleDateString(lang + "-IN")}</dd></div>
+                          <div><dt>{w("created")}</dt><dd>{new Date(complaint.createdAt).toLocaleDateString(lang === "hi-Latn" ? "en-IN" : lang + "-IN")}</dd></div>
                         </dl>
                       </div>
                       <span className="portal-pill" data-status={complaint.status}>{w(complaint.status)}</span>

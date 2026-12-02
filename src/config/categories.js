@@ -7,9 +7,10 @@ export const schemas = {
     "recipient",
     "bank",
     "reported",
+    "method",
   ],
   phishing: ["method", "sender", "disclosed", "loss"],
-  identity: ["misuse", "source", "impact"],
+  identity: ["misuse", "source", "profile", "activity", "impact"],
   social: ["account", "recovery", "activity"],
   shopping: ["orderDate", "amount", "seller", "paymentMethod", "reference"],
   job: ["recruiter", "promise", "fee"],
@@ -31,7 +32,7 @@ export const patterns = {
   phishing:
     /phish(?:ing)?|suspicious link|fake link|\bnakli link\b|clicked|फ़िशिंग|फिशिंग|संदिग्ध लिंक|ਫਿਸ਼ਿੰਗ|ਸ਼ੱਕੀ ਲਿੰਕ/giu,
   identity:
-    /impersonat(?:e|ion|ing)|identity theft|stole my identity|in my name|\bmere naam se\b|पहचान की चोरी|मेरे नाम|ਪਛਾਣ ਦੀ ਚੋਰੀ|ਮੇਰੇ ਨਾਮ/giu,
+    /impersonat(?:e|ion|ing)|identity theft|stole my identity|in my name|\bmere naam se\b|fake (?:account|profile|id)|using my (?:name|photo|picture|profile)|पहचान की चोरी|मेरे नाम|नकली (?:खाता|प्रोफ़ाइल)|ਪਛਾਣ ਦੀ ਚੋਰੀ|ਮੇਰੇ ਨਾਮ|ਜਾਅਲੀ (?:ਖਾਤਾ|ਪ੍ਰੋਫਾਈਲ)/giu,
   harassment:
     /bully(?:ing)?|harass(?:ment|ed)?|abuse|\bpareshan\b|stalk(?:ing)?|उत्पीड़न|परेशान|ਧੱਕੇਸ਼ਾਹੀ|ਤੰਗ|ਪਰੇਸ਼ਾਨ/giu,
   payment:
@@ -43,21 +44,21 @@ export const patterns = {
 export const categoryConfig = {
   payment: {
     hasFinancialAspect: true,
-    importantFields: ["date", "platform", "amount", "transactionDate", "reference", "recipient", "bank"],
+    importantFields: ["date", "platform", "amount", "transactionDate", "method", "reference", "recipient", "bank"],
     subject: {
-      en: "Complaint regarding fraudulent UPI / online payment transaction",
-      hi: "धोखाधड़ी वाले यूपीआई / ऑनलाइन भुगतान लेनदेन के संबंध में शिकायत",
-      pa: "ਧੋਖਾਧੜੀ ਵਾਲੇ ਯੂਪੀਆਈ / ਆਨਲਾਈਨ ਭੁਗਤਾਨ ਲੈਣ-ਦੇਣ ਸੰਬੰਧੀ ਸ਼ਿਕਾਇਤ",
-      "hi-Latn": "Dhokhadhadi wale UPI / online payment transaction ke baare mein shikayat",
+      en: "Complaint regarding a suspected fraudulent payment",
+      hi: "संदिग्ध धोखाधड़ी वाले भुगतान के संबंध में शिकायत",
+      pa: "ਸ਼ੱਕੀ ਧੋਖਾਧੜੀ ਵਾਲੇ ਭੁਗਤਾਨ ਸੰਬੰਧੀ ਸ਼ਿਕਾਇਤ",
+      "hi-Latn": "Sandigdh payment fraud ke baare mein shikayat",
     },
     subjectWithAmount: {
-      en: "Complaint regarding fraudulent UPI / online payment transaction of {amount}",
-      hi: "{amount} की धोखाधड़ी वाले यूपीआई / ऑनलाइन भुगतान लेनदेन के संबंध में शिकायत",
-      pa: "{amount} ਦੇ ਧੋਖਾਧੜੀ ਵਾਲੇ ਯੂਪੀਆਈ / ਆਨਲਾਈਨ ਭੁਗਤਾਨ ਲੈਣ-ਦੇਣ ਸੰਬੰਧੀ ਸ਼ਿਕਾਇਤ",
-      "hi-Latn": "{amount} ke dhokhadhadi wale UPI / online payment transaction ke baare mein shikayat",
+      en: "Complaint regarding a suspected fraudulent payment of {amount}",
+      hi: "{amount} की संदिग्ध धोखाधड़ी वाले भुगतान के संबंध में शिकायत",
+      pa: "{amount} ਦੇ ਸ਼ੱਕੀ ਧੋਖਾਧੜੀ ਵਾਲੇ ਭੁਗਤਾਨ ਸੰਬੰਧੀ ਸ਼ਿਕਾਇਤ",
+      "hi-Latn": "{amount} ke sandigdh payment fraud ke baare mein shikayat",
     },
     intro: {
-      en: "I am writing to formally report an unauthorized and fraudulent online payment incident described below.",
+      en: "I am writing to report a suspected fraudulent payment.",
       hi: "मैं नीचे वर्णित अनधिकृत और धोखाधड़ी वाले ऑनलाइन भुगतान की घटना की औपचारिक शिकायत दर्ज कराना चाहता/चाहती हूँ।",
       pa: "ਮੈਂ ਹੇਠਾਂ ਦੱਸੀ ਗਈ ਅਣਅਧਿਕਾਰਤ ਅਤੇ ਧੋਖਾਧੜੀ ਵਾਲੇ ਆਨਲਾਈਨ ਭੁਗਤਾਨ ਦੀ ਘਟਨਾ ਦੀ ਰਸਮੀ ਸ਼ਿਕਾਇਤ ਦਰਜ ਕਰਵਾਉਣਾ ਚਾਹੁੰਦਾ/ਚਾਹੁੰਦੀ ਹਾਂ।",
       "hi-Latn": "Main neeche batayi gayi dhokhadhadi wali online payment ghatna ki aupcharik shikayat darj karana chahta/chahti hoon.",
@@ -119,15 +120,15 @@ export const categoryConfig = {
 
   identity: {
     hasFinancialAspect: false,
-    importantFields: ["date", "platform", "misuse", "source"],
+    importantFields: ["platform", "misuse", "activity", "profile", "source", "discoveryDate"],
     subject: {
-      en: "Complaint regarding impersonation and identity theft",
-      hi: "पहचान की चोरी और नकली पहचान के दुरुपयोग के संबंध में शिकायत",
-      pa: "ਪਛਾਣ ਦੀ ਚੋਰੀ ਅਤੇ ਜਾਅਲੀ ਪਛਾਣ ਦੀ ਦੁਰਵਰਤੋਂ ਸੰਬੰਧੀ ਸ਼ਿਕਾਇਤ",
-      "hi-Latn": "Pehchaan ki chori aur impersonation ke baare mein shikayat",
+      en: "Complaint regarding suspected impersonation",
+      hi: "संदिग्ध पहचान के दुरुपयोग के संबंध में शिकायत",
+      pa: "ਪਛਾਣ ਦੀ ਸ਼ੱਕੀ ਦੁਰਵਰਤੋਂ ਸੰਬੰਧੀ ਸ਼ਿਕਾਇਤ",
+      "hi-Latn": "Sandigdh impersonation ke baare mein shikayat",
     },
     intro: {
-      en: "I wish to formally report the unauthorized use and impersonation of my identity as detailed below.",
+      en: "I wish to report suspected impersonation and misuse of my identity.",
       hi: "मैं नीचे दिए गए विवरण के अनुसार मेरी पहचान के अनधिकृत उपयोग और नकल की औपचारिक रिपोर्ट करना चाहता/चाहती हूँ।",
       pa: "ਮੈਂ ਹੇਠਾਂ ਦਿੱਤੇ ਵੇਰਵੇ ਅਨੁਸਾਰ ਮੇਰੀ ਪਛਾਣ ਦੀ ਅਣਅਧਿਕਾਰਤ ਵਰਤੋਂ ਅਤੇ ਨਕਲ ਦੀ ਰਸਮੀ ਰਿਪੋਰਟ ਕਰਨਾ ਚਾਹੁੰਦਾ/ਚਾਹੁੰਦੀ ਹਾਂ।",
       "hi-Latn": "Main neeche diye gaye vivaran ke mutabik apni pehchaan ke galat istemaal aur impersonation ki shikayat darj karana chahta/chahti hoon.",

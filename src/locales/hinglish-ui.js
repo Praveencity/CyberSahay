@@ -1,5 +1,20 @@
 // LanguageProvider uses the English interface text as the lookup key for Hinglish.
 export const hinglishUi = {
+  "When AI assistance is enabled, the provider receives your message, recent chat context, relevant incident fields and evidence status. Attachment contents and file names stay in CyberSahay. You can also enter incident details manually. A session cookie keeps you signed in.": "AI sahayata on ho to provider ko aapka message, recent chat, incident ki zaroori details aur saboot ki status bheji jaati hai. Files ke naam aur contents CyberSahay mein rehte hain. Aap details khud bhi bhar sakte hain. Session cookie aapko sign in rakhti hai.",
+  "You can report directly through the official channels below, even while you prepare your draft.": "Draft banate waqt bhi neeche diye official channels par seedhe report kar sakte hain.",
+  "Open full review": "Poora review kholein",
+  "Check conflicting details": "Alag-alag details check karein",
+  "Switch category": "Category badlein",
+  "Resolve in edit form": "Edit form mein theek karein",
+  "Refresh narrative": "Narrative dobara likhein",
+  "Additional related cybercrime types (optional)": "Aur jude hue cybercrime types (optional)",
+  "Formal complaint narrative (leave blank to auto-generate on save)": "Formal complaint narrative (save karne par auto-generate ke liye khaali chhodein)",
+  "Online at National Cyber Crime Portal": "National Cyber Crime Portal par online",
+  "Financial fraud: Call 1930 & your bank": "Financial fraud: 1930 aur apne bank ko call karein",
+  "Local Police Station / Cyber Cell": "Local Police Station / Cyber Cell",
+  "Recommended supporting evidence for this category": "Is category ke liye zaroori saboot",
+  "Use Copy text to paste details into the form. Follow the portal prompts for supporting files.": "Copy text se details form mein paste karein. Supporting files ke liye portal ke instructions dekhein.",
+
   "Clear search": "Search clear karein",
   "Guide collection": "Guides ka collection",
   "All guides": "Sabhi guides",

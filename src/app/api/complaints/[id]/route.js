@@ -1,9 +1,10 @@
+import { generateFormalNarrative } from "@/lib/ai";
+import { confirmedComplaint, documentLanguageFor, draftAvailable } from "@/lib/complaints/assistance";
+import { invalidComplaintOrigin } from "@/lib/complaints/origin";
 import { db } from "@/lib/db";
 import { current } from "@/lib/auth";
-import { changes, commit, getComplaint } from "@/lib/complaints";
-import { complaintWithEvidence } from "@/lib/evidence";
-import { generateFormalNarrative } from "@/lib/ai";
-import { getRelatedCategories } from "@/lib/workflow";
+import { changes, commit, getComplaint } from "@/lib/complaints/operations";
+import { complaintWithEvidence, listEvidence } from "@/lib/complaints/evidence";
 
 // GET /api/complaints/[id] — Loads a single draft and its attached evidence files for Assistant/Review.
 export async function GET(_request, { params }) {
@@ -29,6 +30,8 @@ export async function GET(_request, { params }) {
 
 // PATCH /api/complaints/[id] — Saves edits from the Review form (checks draft version to avoid overwriting).
 export async function PATCH(request, { params }) {
+  const originError = invalidComplaintOrigin(request);
+  if (originError) return originError;
   const user = await current();
   if (!user) {
     return Response.json(
@@ -54,7 +57,8 @@ export async function PATCH(request, { params }) {
     );
   }
 
-  const updatedFields = changes(edits, complaint);
+  const files = edits.workspace ? await listEvidence(complaint.id) : [];
+  const updatedFields = changes(edits, complaint, files);
   if (updatedFields.error) {
     return Response.json(
       { error: updatedFields.error },
@@ -62,22 +66,17 @@ export async function PATCH(request, { params }) {
     );
   }
 
-  // Regenerate the formal narrative when requested or when answers changed without a manual narrative.
-  if (
-    (edits.regenerateNarrative || edits.answers !== undefined) &&
-    edits.narrative === undefined &&
-    updatedFields.data.answers?.description?.trim()
-  ) {
-    updatedFields.data.answers._narrative = await generateFormalNarrative({
-      category: updatedFields.data.category,
-      relatedCategories: getRelatedCategories(
-        updatedFields.data.answers,
-        updatedFields.data.category,
-      ),
-      answers: updatedFields.data.answers,
-      language: updatedFields.data.language,
-      createdAt: complaint.createdAt,
-    });
+  const draft = confirmedComplaint({ ...complaint, ...updatedFields.data });
+  if (edits.narrative === undefined && draftAvailable(draft.answers) &&
+    (edits.regenerateNarrative === true || edits.documentLanguage !== undefined ||
+      edits.answers !== undefined || edits.category !== undefined || edits.relatedCategories !== undefined)) {
+    const language = documentLanguageFor(draft);
+    const narrative = await generateFormalNarrative({ ...draft, language });
+    if (narrative) {
+      updatedFields.data.answers._narrative = narrative;
+      updatedFields.data.answers._narrativeLanguage = language;
+      updatedFields.data.answers._narrativeValidated = true;
+    }
   }
 
   const updatedComplaint = await commit(complaint, updatedFields.data);
@@ -92,7 +91,9 @@ export async function PATCH(request, { params }) {
 }
 
 // DELETE /api/complaints/[id] — Deletes the draft along with its evidence and any shared feed post.
-export async function DELETE(_request, { params }) {
+export async function DELETE(request, { params }) {
+  const originError = invalidComplaintOrigin(request);
+  if (originError) return originError;
   const user = await current();
   if (!user) {
     return Response.json(

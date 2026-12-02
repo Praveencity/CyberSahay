@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { BookOpen, ClipboardCheck, Download, FileText, History, MessageSquareText, PhoneCall } from "lucide-react";
-import { useLanguage } from "@/components/layout/Language";
+import { useLanguage } from "@/components/layout/LanguageProvider";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
 import { starters } from "@/config/starters";
 import { words } from "@/locales/portal";

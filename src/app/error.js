@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
-import { useLanguage } from "@/components/layout/Language";
+import { useLanguage } from "@/components/layout/LanguageProvider";
 
 // Next.js supplies reset so the visitor can retry rendering this route.
 export default function Error({ error, reset }) {

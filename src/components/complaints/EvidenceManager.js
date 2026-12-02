@@ -5,15 +5,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Download, FileImage, FileVideo, FolderOpen, LockKeyhole, Paperclip, Trash2, Upload } from "lucide-react";
 import { evidenceAccept, maxEvidenceBytes, maxEvidenceFiles } from "@/config/evidence";
-import { api, Notice, useResource, useText, Workspace } from "../ui/shared";
+import { api } from "@/lib/api";
+import { useResource } from "@/hooks/useResource";
+import { useText } from "@/hooks/useText";
+import { Notice, Workspace } from "../ui/PortalUI";
 
-import { handleImagePaste, PendingAttachment } from "./Attachment";
+import { handleImagePaste, PendingAttachment } from "./PendingAttachment";
 
 // Evidence upload & management screen.
 // Workflow:
 // - Without an ID (/complaints/evidence): collects an incident description + file and calls POST /api/complaints/evidence to create a new draft.
 // - With a complaint ID (/complaints/[id]/evidence): loads existing files (GET) and uploads/deletes attachments against that draft's version.
-export default function Evidence({ id }) {
+export default function EvidenceManager({ id }) {
   const { lang, w } = useText();
   const router = useRouter();
   const complaintPath = id && "/complaints/" + encodeURIComponent(id);

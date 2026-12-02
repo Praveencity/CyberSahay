@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BookOpen, ChevronUp, ChevronDown, Search, ShieldCheck, UsersRound } from "lucide-react";
-import { useLanguage } from "@/components/layout/Language";
-import { categories, label } from "@/lib/workflow";
+import { useLanguage } from "@/components/layout/LanguageProvider";
+import { categories, label } from "@/lib/complaints/workflow";
 import { feedTypes } from "@/config/feed";
 import "./feed.css";
 

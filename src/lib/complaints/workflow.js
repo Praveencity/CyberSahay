@@ -1,10 +1,12 @@
-import { schemas, patterns } from "../config/categories.js";
-import en from "../locales/en.js";
-import hi from "../locales/hi.js";
-import pa from "../locales/pa.js";
-import hinglish from "../locales/hi-Latn.js";
+import { schemas, patterns } from "../../config/categories.js";
+import en from "../../locales/en.js";
+import hi from "../../locales/hi.js";
+import pa from "../../locales/pa.js";
+import hinglish from "../../locales/hi-Latn.js";
 
 const dictionaries = { en, hi, pa, "hi-Latn": hinglish };
+
+export const dateFields = ["date", "startDate", "transactionDate", "orderDate", "discoveryDate", "reportDate"];
 
 export const categories = Object.keys(schemas);
 
@@ -25,6 +27,10 @@ const optionalFields = new Set([
   "seller",
   "safety",
   "reference",
+  "startDate",
+  "discoveryDate",
+  "reportDate",
+  "authority",
 ]);
 
 const placeholderValues = new Set([UNKNOWN, SKIPPED, NOT_APPLICABLE]);
@@ -82,6 +88,10 @@ export function fieldsForComplaint(category, relatedCategories = []) {
     "actions",
     "name",
     "contact",
+    "startDate",
+    "discoveryDate",
+    "reportDate",
+    "authority",
   ];
 }
 

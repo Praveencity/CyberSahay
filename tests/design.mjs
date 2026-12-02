@@ -6,8 +6,8 @@ import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 
 function signCookie(data) {
-  const payload = Buffer.from(JSON.stringify(data)).toString("base64url");
-  const sig = createHmac("sha256", process.env.AUTH_SECRET || "dev-secret").update(payload).digest("base64url");
+  const payload = Buffer.from(JSON.stringify({ ...data, exp: Date.now() + 43200 * 1000 })).toString("base64url");
+  const sig = createHmac("sha256", process.env.AUTH_SECRET).update(payload).digest("base64url");
   return `${payload}.${sig}`;
 }
 
@@ -23,7 +23,7 @@ try {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route("**/api/account", (r) => r.fulfill({ json: { user: { name: "Design test", role: "MEMBER" } } }));
-    await page.route("**/api/complaints?stats=0", (r) => r.fulfill({ json: { complaints: [] } }));
+    await page.route("**/api/complaints?stats=0&titles=1", (r) => r.fulfill({ json: { complaints: [] } }));
     for (const path of ["/assistant", "/awareness/payment-and-investment-fraud", "/awareness", "/"]) {
       await page.goto(path);
       await page.locator("main h1").waitFor();
@@ -34,7 +34,7 @@ try {
         "/": ".hero-copy",
       }[path]);
       await page.emulateMedia({ reducedMotion: "no-preference" });
-      assert.equal(await animatedIntro.evaluate((el) => getComputedStyle(el).animationName), "enter-content");
+      assert.equal(await animatedIntro.evaluate((el) => getComputedStyle(el).animationName), path === "/assistant" ? "none" : "enter-content");
       await page.emulateMedia({ reducedMotion: "reduce" });
       assert.equal(await animatedIntro.evaluate((el) => getComputedStyle(el).animationName), "none");
       await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -49,45 +49,47 @@ try {
         const send = await page.getByRole("button", { name: "Send" }).boundingBox();
         assert.ok(send.x >= input.x + input.width && send.y < input.y + input.height);
         const counter = page.locator("#chat-length");
-        assert.ok(await counter.evaluate((element) => element.classList.contains("sr-only")));
+        assert.equal(await counter.count(), 0);
         await page.getByRole("button", { name: "A suspicious message" }).click();
         assert.match(await reply.inputValue(), /suspicious message/);
-        assert.ok(await counter.evaluate((element) => !element.classList.contains("sr-only")));
+        assert.equal(await counter.count(), 0);
         await reply.press("Shift+Enter");
         assert.ok((await reply.inputValue()).includes("\n"));
         await reply.fill("First line\nSecond line\nThird line\nFourth line");
         assert.ok((await reply.boundingBox()).height > emptyReplyHeight);
         await reply.fill("");
         assert.equal((await reply.boundingBox()).height, emptyReplyHeight);
-        const scrollPane = page.locator(width >= 1120 ? ".conversation-feed" : ".conversation-message-area");
+        const scrollPane = page.locator(".conversation-feed");
         assert.equal(await scrollPane.evaluate((el) => getComputedStyle(el).overflowY), "auto");
-        if (width >= 1120) {
-          const starterPanel = await page.locator(".chat-quick-start").boundingBox();
-          const composer = await page.locator(".portal-compose").boundingBox();
-          assert.ok(starterPanel.x >= composer.x + composer.width);
-        }
         assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
 
-        const historyToggle = page.getByRole("button", { name: "Chat history", exact: true });
-        const history = page.getByRole("dialog", { name: "Chat history" });
-        assert.equal(await history.isVisible(), false);
         const widthBeforeHistory = (await reply.boundingBox()).width;
-        await historyToggle.click();
-        await history.getByText("Your saved conversations will appear here.").waitFor();
-        assert.equal((await reply.boundingBox()).width, widthBeforeHistory);
-        await page.screenshot({ path: `/tmp/cybersahay-design/sidebar-${width}.png`, animations: "disabled" });
-        await history.getByRole("button", { name: "Close panel" }).click();
-        await history.waitFor({ state: "hidden" });
+        if (width >= 1180) {
+          await page.locator(".conversation-controls").getByText("Your saved conversations will appear here.").waitFor();
+          const details = page.locator(".incident-sidebar");
+          await details.getByText("Describe your incident to build your incident summary.").waitFor();
+          assert.equal(await details.getByRole("progressbar").count(), 0);
+        } else {
+          const history = page.getByRole("dialog", { name: "Chat history" });
+          assert.equal(await history.isVisible(), false);
+          await page.getByRole("button", { name: "Chat history", exact: true }).click();
+          await history.getByText("Your saved conversations will appear here.").waitFor();
+          await page.screenshot({ path: `/tmp/cybersahay-design/sidebar-${width}.png`, animations: "disabled" });
+          await history.getByRole("button", { name: "Close panel" }).click();
+          await history.waitFor({ state: "hidden" });
 
-        const details = page.getByRole("dialog", { name: "Complaint details" });
-        await page.getByRole("button", { name: "Complaint details", exact: true }).click();
-        await details.locator("#completion").waitFor();
-        assert.equal(await details.evaluate((el) => el.open), true);
-        await page.keyboard.press("Escape");
-        await details.waitFor({ state: "hidden" });
+          const details = page.getByRole("dialog", { name: "Complaint details" });
+          await page.getByRole("button", { name: "Complaint details", exact: true }).click();
+          await details.getByText("Describe your incident to build your incident summary.").waitFor();
+          assert.equal(await details.getByRole("progressbar").count(), 0);
+          assert.equal(await details.evaluate((el) => el.open), true);
+          await page.keyboard.press("Escape");
+          await details.waitFor({ state: "hidden" });
+        }
+        assert.equal((await reply.boundingBox()).width, widthBeforeHistory);
         assert.equal(await page.locator(".mast").isVisible(), true);
         assert.equal(await page.locator(".foot").isVisible(), false);
-        assert.notEqual(
+        if (width >= 1180) assert.notEqual(
           await workspace.evaluate((el) => getComputedStyle(el).backgroundColor),
           await page.locator(".conversation-controls").evaluate((el) => getComputedStyle(el).backgroundColor),
         );

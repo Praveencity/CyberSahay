@@ -1,64 +1,84 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { guides } from "../config/awareness/index.js";
 
-const storageKey = "cybersahay.saved-guides";
-let memory = "[]";
-let useMemory = false;
+const STORAGE_KEY = "cybersahay.saved-guides";
+const SYNC_EVENT = "cybersahay-saved-guides-updated";
 
-function read() {
-  if (useMemory) return memory;
+// In-memory fallback used only if browser localStorage is blocked.
+let fallbackGuides = [];
+
+function parseGuideList(raw) {
   try {
-    return localStorage.getItem(storageKey) ?? "[]";
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter((slug) => typeof slug === "string" && Object.hasOwn(guides, slug));
   } catch {
-    return memory;
+    return [];
   }
 }
 
-function readServer() {
-  return null;
-}
-
-function subscribe(update) {
-  function sync(event) {
-    if (event.key === storageKey || event.key === null) update();
-  }
-  // The custom event updates this tab. The storage event updates other tabs.
-  window.addEventListener(storageKey, update);
-  window.addEventListener("storage", sync);
-  return () => {
-    window.removeEventListener(storageKey, update);
-    window.removeEventListener("storage", sync);
-  };
-}
-
-function parse(snapshot) {
+function readSavedGuides() {
   try {
-    const saved = JSON.parse(snapshot);
-    if (!Array.isArray(saved)) return [];
-    return saved.filter((slug) => typeof slug === "string" && Object.hasOwn(guides, slug));
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? parseGuideList(raw) : [];
   } catch {
-    // Ignore data from an invalid or older browser entry.
+    return fallbackGuides;
   }
-  return [];
 }
 
+function writeSavedGuides(list) {
+  fallbackGuides = list;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // Keep bookmarks in memory during this session when storage is unavailable.
+  }
+}
+
+// Manage bookmarked awareness guides using standard React state and localStorage events.
 export function useSavedGuides() {
-  const snapshot = useSyncExternalStore(subscribe, read, readServer);
-  return snapshot === null ? null : parse(snapshot);
+  // Start with null so server-rendered HTML and the first client render match cleanly.
+  const [savedGuides, setSavedGuides] = useState(null);
+
+  useEffect(() => {
+    setSavedGuides(readSavedGuides());
+
+    function handleSameTabSync() {
+      setSavedGuides(readSavedGuides());
+    }
+
+    function handleOtherTabSync(event) {
+      if (event.key === STORAGE_KEY || event.key === null) {
+        setSavedGuides(readSavedGuides());
+      }
+    }
+
+    window.addEventListener(SYNC_EVENT, handleSameTabSync);
+    window.addEventListener("storage", handleOtherTabSync);
+
+    return () => {
+      window.removeEventListener(SYNC_EVENT, handleSameTabSync);
+      window.removeEventListener("storage", handleOtherTabSync);
+    };
+  }, []);
+
+  return savedGuides;
 }
 
 export function toggleSavedGuide(slug) {
-  const saved = new Set(parse(read()));
-  if (saved.has(slug)) saved.delete(slug);
-  else saved.add(slug);
-  memory = JSON.stringify([...saved]);
-  try {
-    localStorage.setItem(storageKey, memory);
-  } catch {
-    useMemory = true;
-    // Keep bookmarks available for the current visit if storage is blocked.
+  if (typeof slug !== "string" || !Object.hasOwn(guides, slug)) {
+    return;
   }
-  window.dispatchEvent(new Event(storageKey));
+
+  const current = readSavedGuides();
+  const next = current.includes(slug)
+    ? current.filter((item) => item !== slug)
+    : [...current, slug];
+
+  writeSavedGuides(next);
+  window.dispatchEvent(new Event(SYNC_EVENT));
 }

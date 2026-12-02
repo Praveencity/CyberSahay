@@ -1,6 +1,8 @@
+import { hasFact } from "@/lib/complaints/assistance";
+import { invalidComplaintOrigin } from "@/lib/complaints/origin";
 import { db } from "@/lib/db";
 import { current, validLanguage } from "@/lib/auth";
-import { getComplaint } from "@/lib/complaints";
+import { getComplaint } from "@/lib/complaints/operations";
 
 const pageSize = 20;
 
@@ -40,6 +42,7 @@ export async function GET(request) {
     ];
   }
 
+  const withTitles = params.get("titles") === "1";
   const rows = await db.complaint.findMany({
     where,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -52,6 +55,7 @@ export async function GET(request) {
       updatedAt: true,
       language: true,
       version: true,
+      ...(withTitles && { answers: true }),
     },
   });
 
@@ -74,7 +78,12 @@ export async function GET(request) {
   }
 
   return Response.json({
-    complaints: rows.slice(0, pageSize),
+    complaints: rows.slice(0, pageSize).map(({ answers, ...item }) => {
+      const description = answers?.description;
+      return hasFact(description)
+        ? { ...item, title: description.replace(/\s+/g, " ").slice(0, 110) }
+        : item;
+    }),
     nextCursor: rows.length > pageSize ? rows[pageSize - 1].id : null,
     stats,
   });
@@ -82,6 +91,8 @@ export async function GET(request) {
 
 // POST /api/complaints — Called by the Assistant on the first text message to create a blank draft.
 export async function POST(request) {
+  const originError = invalidComplaintOrigin(request);
+  if (originError) return originError;
   const user = await current();
   if (!user) {
     return Response.json(

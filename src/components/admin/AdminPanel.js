@@ -2,12 +2,14 @@
 
 import AdminFeed from "./AdminFeed";
 import { useState } from "react";
-import { api, Field, Notice, useText } from "../ui/shared";
+import { api } from "@/lib/api";
+import { useText } from "@/hooks/useText";
+import { Field, Notice } from "../ui/PortalUI";
 import { roleLabelKeys } from "@/locales/portal";
 
 const accountsUrl = "/api/admin/accounts";
 
-export default function Admin() {
+export default function AdminPanel() {
   const { w, t } = useText();
   const [account, setAccount] = useState(null);
   const [role, setRole] = useState("");

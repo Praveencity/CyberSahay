@@ -5,15 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LockKeyhole } from "lucide-react";
 import { roleLabelKeys } from "@/locales/portal";
+import { api, loginPath } from "@/lib/api";
+import { useResource } from "@/hooks/useResource";
+import { useText } from "@/hooks/useText";
 import {
-  api,
   Field,
-  loginPath,
   Notice,
-  useResource,
-  useText,
   Workspace,
-} from "../ui/shared";
+} from "../ui/PortalUI";
 
 // Sign-in and registration share this form (register={true} adds name + confirm password).
 // Workflow:

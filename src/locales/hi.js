@@ -1,6 +1,12 @@
 // The complaint field IDs connect these labels and interview questions to the workflow.
 const hi = {
   labels: {
+    startDate: "घटना शुरू होने की तारीख़",
+    discoveryDate: "घटना का पता चलने की तारीख़",
+    reportDate: "आधिकारिक रिपोर्ट की तारीख़",
+    profile: "नकली प्रोफ़ाइल या यूज़रनेम",
+    authority: "प्राप्तकर्ता या संबंधित प्राधिकारी",
+    source: "घटना का पता कैसे चला",
     payment: "यूपीआई / ऑनलाइन भुगतान धोखाधड़ी",
     phishing: "फ़िशिंग",
     identity: "पहचान की चोरी",
@@ -29,7 +35,7 @@ const hi = {
     disclosed: "साझा जानकारी का प्रकार",
     loss: "आर्थिक प्रभाव",
     misuse: "पहचान का दुरुपयोग",
-    source: "दुरुपयोग का पता कैसे चला",
+
     impact: "घटना का प्रभाव",
     account: "प्रभावित खाते की पहचान",
     recovery: "खाता वापस पाने के प्रयास",
@@ -63,6 +69,11 @@ const hi = {
     missing: "जानकारी नहीं दी गई",
   },
   questions: {
+    startDate: "घटना शुरू होने की तारीख़?",
+    discoveryDate: "घटना का पता चलने की तारीख़?",
+    reportDate: "आधिकारिक रिपोर्ट की तारीख़?",
+    profile: "क्या आपको नकली प्रोफ़ाइल का यूज़रनेम या लिंक पता है?",
+    authority: "प्राप्तकर्ता या संबंधित प्राधिकारी?",
     description: "क्या हुआ? कृपया अपने शब्दों में बताएं।",
     date: "घटना किस तारीख को हुई? अनुमानित तारीख भी चलेगी।",
     time: "यह लगभग किस समय हुआ?",

@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { voteTotals } from "@/lib/feed";
 import { current } from "@/lib/auth";
-import { categories, label } from "@/lib/workflow";
+import { categories, label } from "@/lib/complaints/workflow";
 
 const pageSize = 20;
 const categoryLanguages = ["en", "hi", "pa", "hi-Latn"];

@@ -1,5 +1,7 @@
-import Assistant from "../../components/complaints/Assistant";
+import ComplaintAssistant from "../../components/complaints/ComplaintAssistant";
 import { starters } from "@/config/starters";
+
+export const viewport = { interactiveWidget: "resizes-content" };
 
 export default async function AssistantPage({ searchParams }) {
   const { id, starter } = await searchParams;
@@ -8,7 +10,7 @@ export default async function AssistantPage({ searchParams }) {
   const selected = initialId ? undefined : starters.find((item) => item.id === starter);
 
   return (
-    <Assistant
+    <ComplaintAssistant
       key={initialId ? "draft-" + initialId : "new-" + (selected?.id || "")}
       initialId={initialId}
       initialStarter={selected?.prompt}

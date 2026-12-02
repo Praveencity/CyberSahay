@@ -1,7 +1,7 @@
-import { db } from "./db";
-import { commit, getComplaint, safeAnswer } from "./complaints";
-import { nextField } from "./workflow";
-import { maxEvidenceBytes, maxEvidenceFiles } from "../config/evidence";
+import { db } from "../db";
+import { commit, getComplaint, safeAnswer } from "./operations";
+import { incidentStatus } from "./assistance";
+import { evidenceFilename, maxEvidenceBytes, maxEvidenceFiles } from "../../config/evidence";
 
 const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const mp4Brands = new Set(["isom", "iso2", "iso5", "iso6", "mp41", "mp42", "avc1", "M4V ", "MSNV", "dash"]);
@@ -47,20 +47,6 @@ export function evidenceMediaType(bytes) {
   }
 
   return null;
-}
-
-// Keep only the file name (no folder path) and limit its length.
-export function evidenceFilename(original) {
-  const base = original.split(/[\\/]/).pop() || "";
-  const cleaned = [...base]
-    .filter((ch) => {
-      const code = ch.charCodeAt(0);
-      return code >= 32 && code !== 127;
-    })
-    .join("")
-    .trim()
-    .slice(0, 180);
-  return cleaned || "evidence";
 }
 
 // Validate the file and prepare the fields saved with its bytes.
@@ -112,8 +98,7 @@ export async function checkStorage(client, userId, bytes) {
 }
 
 export function reviseEvidenceDraft(client, complaint) {
-  const status = nextField(complaint.category, complaint.answers) ? "IN_PROGRESS" : "DRAFT_READY";
-  return commit(complaint, { status }, client);
+  return commit(complaint, { status: incidentStatus(complaint, complaint.answers) }, client);
 }
 
 export function hasMaxEvidence(files) {

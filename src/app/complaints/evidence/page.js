@@ -1,5 +1,5 @@
-import Evidence from "@/components/complaints/Evidence";
+import EvidenceManager from "@/components/complaints/EvidenceManager";
 
 export default function ComplaintsEvidencePage() {
-  return <Evidence />;
+  return <EvidenceManager />;
 }

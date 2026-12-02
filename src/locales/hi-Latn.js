@@ -1,6 +1,12 @@
 // The complaint field IDs connect these labels and interview questions to the workflow.
 const hinglish = {
   labels: {
+    startDate: "Ghatna shuru hone ki tareekh",
+    discoveryDate: "Ghatna ka pata chalne ki tareekh",
+    reportDate: "Official report ki tareekh",
+    profile: "Fake profile ya username",
+    authority: "Recipient ya sambandhit authority",
+    source: "Ghatna ka pata kaise chala",
     payment: "UPI ya online payment fraud",
     phishing: "Phishing ka dhokha",
     identity: "Pehchaan ki chori",
@@ -29,7 +35,7 @@ const hinglish = {
     disclosed: "Share ki gayi jaankari ka type",
     loss: "Paison par asar",
     misuse: "Pehchaan ka galat istemaal",
-    source: "Galat istemaal ka pata kaise chala",
+
     impact: "Ghatna ka asar",
     account: "Prabhavit account ki pehchaan",
     recovery: "Account wapas paane ki koshish",
@@ -63,6 +69,11 @@ const hinglish = {
     missing: "Nahi bataya",
   },
   questions: {
+    startDate: "Ghatna shuru hone ki tareekh?",
+    discoveryDate: "Ghatna ka pata chalne ki tareekh?",
+    reportDate: "Official report ki tareekh?",
+    profile: "Kya aapko fake profile ka username ya link pata hai?",
+    authority: "Recipient ya sambandhit authority?",
     description: "Apne shabdon mein batayein, kya hua?",
     date: "Yeh kis tareekh ko hua? Andaazatan tareekh bhi chalegi.",
     time: "Yeh lagbhag kitne baje hua?",

@@ -1,6 +1,6 @@
-import Evidence from "@/components/complaints/Evidence";
+import EvidenceManager from "@/components/complaints/EvidenceManager";
 
 export default async function ComplaintEvidencePage({ params }) {
   const { id } = await params;
-  return <Evidence key={id} id={id} />;
+  return <EvidenceManager key={id} id={id} />;
 }
