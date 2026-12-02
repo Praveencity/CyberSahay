@@ -86,15 +86,15 @@
   }
   .home-aurora-band::before {
     will-change: transform;
-    animation: mesh-drift-primary 16s ease-in-out infinite;
+    animation: mesh-drift-primary 20s ease-in-out infinite;
   }
   .home-aurora-band::after {
     will-change: transform;
-    animation: mesh-drift-secondary 23s ease-in-out infinite;
+    animation: mesh-drift-secondary 24s ease-in-out infinite;
   }
   .story-spotlight {
     will-change: transform, opacity;
-    animation: mesh-ambient-drift 26s ease-in-out infinite;
+    animation: mesh-ambient-drift 24s ease-in-out infinite;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -208,7 +208,7 @@
 /* Dedicated compact demonstration section below the hero inside shared aurora band */
 .home-demo-section {
   position: relative;
-  background: linear-gradient(180deg, transparent 0%, transparent 86%, rgba(237, 231, 250, 0.82) 96%, #EDE7FA 100%);
+  background: linear-gradient(180deg, transparent 0%, transparent 90%, rgba(237, 231, 250, 0.84) 97%, #EDE7FA 100%);
   color: #FFFFFF;
 }
 .home-demo-layout {
@@ -216,6 +216,16 @@
   gap: 1.25rem;
   padding-top: clamp(.75rem, 1.8vw, 1.25rem);
   padding-bottom: clamp(2.4rem, 4.5vw, 3.5rem);
+}
+@media (min-width: 960px) and (min-height: 700px) and (prefers-reduced-motion: no-preference) {
+  .home[data-demo-motion] .home-demo-section {
+    min-height: 1580px;
+    padding-bottom: 4.5rem;
+  }
+  .home[data-demo-motion] .home-demo-layout {
+    position: sticky;
+    top: 4.75rem;
+  }
 }
 .home-demo-header {
   max-width: 58ch;
@@ -621,7 +631,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .home-awareness-band::before {
     will-change: transform;
-    animation: mesh-drift-primary 16s ease-in-out infinite;
+    animation: mesh-drift-primary 20s ease-in-out infinite;
   }
   .home-awareness-band::after {
     will-change: transform;
@@ -737,11 +747,11 @@
 @media (prefers-reduced-motion: no-preference) {
   .lang-showcase-stage::before {
     will-change: transform;
-    animation: aurora-sway-a 18s ease-in-out infinite;
+    animation: aurora-sway-a 20s ease-in-out infinite;
   }
   .lang-showcase-stage::after {
     will-change: transform;
-    animation: aurora-sway-b 26s ease-in-out infinite;
+    animation: aurora-sway-b 24s ease-in-out infinite;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -806,11 +816,11 @@
 @media (prefers-reduced-motion: no-preference) {
   .home-assembly::before {
     will-change: transform;
-    animation: mesh-drift-primary 18s ease-in-out infinite;
+    animation: mesh-drift-primary 21s ease-in-out infinite;
   }
   .home-assembly::after {
     will-change: transform;
-    animation: mesh-ambient-drift 28s ease-in-out infinite;
+    animation: mesh-ambient-drift 25s ease-in-out infinite;
   }
 }
 @media (prefers-reduced-motion: reduce) {
