@@ -543,8 +543,10 @@ export function mergeAssistance(complaint, output, latest, now, skippedField, ma
     question = fieldQuestion(next.field, language);
     selectedFallback = true;
   }
+  const instructionSuggestion = /^(?:provide|enter|share|tell|mention|give|state|describe|specify|upload|write|send|type|add|explain)\b/i;
   const suggestions = question && !selectedFallback ? [...new Set(list(output.suggestions, 3)
-    .map((item) => replyText(item, language, 120, observedContext)).filter(Boolean))] : [];
+    .map((item) => replyText(item, language, 72, observedContext))
+    .filter((item) => item && !instructionSuggestion.test(item) && !/[?？]$/.test(item)))] : [];
   return {
     category, answers,
     message: {

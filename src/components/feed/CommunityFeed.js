@@ -7,6 +7,7 @@ import { BookOpen, ChevronUp, ChevronDown, Search, ShieldCheck, UsersRound } fro
 import { useLanguage } from "@/components/layout/LanguageProvider";
 import { categories, label } from "@/lib/complaints/workflow";
 import { feedTypes } from "@/config/feed";
+import { guideGroups } from "@/config/awareness";
 import "./feed.css";
 
 // Upvote/downvote buttons for one feed post.
@@ -191,15 +192,18 @@ function Results({ type, query, lang, t }) {
         </div>
       )}
 
-      {result.posts.map((post) => (
-        <article className="feed-post" key={post.id}>
+      {result.posts.map((post) => {
+        const slug = feedTypes[post.category][0];
+        const topic = guideGroups[slug] || "accounts";
+        return (
+        <article className="feed-post" data-topic={topic} key={post.id}>
           <header>
-            {post.source === "admin" ? (
-              <ShieldCheck size={18} aria-hidden="true" />
-            ) : (
-              <UsersRound size={18} aria-hidden="true" />
-            )}
-            <span>
+            <span className={post.source === "admin" ? "feed-source feed-source-admin" : "feed-source"}>
+              {post.source === "admin" ? (
+                <ShieldCheck size={16} aria-hidden="true" />
+              ) : (
+                <UsersRound size={16} aria-hidden="true" />
+              )}
               {post.source === "admin"
                 ? t("Admin awareness post", "प्रशासक की जागरूकता पोस्ट", "ਪ੍ਰਬੰਧਕ ਦੀ ਜਾਗਰੂਕਤਾ ਪੋਸਟ")
                 : t("Anonymous report", "गुमनाम रिपोर्ट", "ਗੁਮਨਾਮ ਰਿਪੋਰਟ")}
@@ -215,14 +219,15 @@ function Results({ type, query, lang, t }) {
           <h3>{label(post.category, lang)}</h3>
           <p dir="auto">{post.topic}</p>
 
-          <Link href={"/awareness/" + feedTypes[post.category][0] + "?lang=" + lang}>
+          <Link href={"/awareness/" + slug + "?lang=" + lang}>
             <BookOpen size={16} aria-hidden="true" />{" "}
             {t("Read related guide", "संबंधित मार्गदर्शिका पढ़ें", "ਸਬੰਧਤ ਗਾਈਡ ਪੜ੍ਹੋ")}
           </Link>
 
           <PostVotes post={post} canVote={result.canVote} onVote={onVote} t={t} />
         </article>
-      ))}
+        );
+      })}
 
       <div className="feed-pages">
         {pages.length > 1 && (

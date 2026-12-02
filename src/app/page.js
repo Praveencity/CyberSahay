@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/layout/LanguageProvider";
 import { useSiteAccount } from "@/components/layout/SiteShell";
-import StoryShowcase, { ExampleDocument } from "@/components/home/StoryShowcase";
+import StoryShowcase, { ExampleDocument, HeroConversationPreview } from "@/components/home/StoryShowcase";
 import { useHomepageMotion } from "@/components/home/useHomepageMotion";
 import { guideGroups } from "@/config/awareness";
 import { groups } from "@/config/awareness/groups";
@@ -70,7 +70,7 @@ export default function Home() {
   const user = useSiteAccount();
   const homeRef = useRef(null);
   const guidesViewportRef = useRef(null);
-  useHomepageMotion(homeRef);
+  useHomepageMotion(homeRef, lang);
 
   const w = (key) => words(key, lang);
 
@@ -97,7 +97,8 @@ export default function Home() {
         </div>
       </section>
 
-      <div className="home-journey">
+      <div className="home-aurora-band">
+        <div className="home-hero-ambient gradient-layer gradient-animate-ambient" aria-hidden="true" />
         <section className="home-feature" aria-labelledby="home-title">
           <div className="container home-hero">
             <div className="home-hero-copy">
@@ -122,10 +123,21 @@ export default function Home() {
                 <p><ShieldCheck size={15} aria-hidden="true" /><span>{w("homeTrust")}{" "}<Link href="/privacy">{w("homePrivacy")}</Link></span></p>
               </div>
             </div>
+            <HeroConversationPreview lang={lang} />
+          </div>
+        </section>
+
+        <section className="home-demo-section" aria-labelledby="home-story-heading">
+          <div className="container home-section home-demo-layout">
+            <div className="home-demo-header">
+              <h2 id="home-story-heading" className="reveal-mask">
+                <span>{w("homeStoryHeading")}</span>
+              </h2>
+              <p>{w("homeStoryBody")}</p>
+            </div>
             <StoryShowcase lang={lang} />
           </div>
         </section>
-        <div className="story-runway" aria-hidden="true" />
       </div>
 
       <section className="home-process" aria-labelledby="how-it-works">
@@ -248,8 +260,8 @@ export default function Home() {
         </div>
       </section>
 
-      <div className="container home-resources">
-        <section className="home-library" aria-labelledby="home-guides-title">
+      <section className="home-awareness-band" aria-labelledby="home-guides-title">
+        <div className="container home-library">
           <div className="section-heading">
             <div>
               <h2 id="home-guides-title">
@@ -288,8 +300,8 @@ export default function Home() {
               })}
             </div>
           </div>
-        </section>
-      </div>
+        </div>
+      </section>
 
       <section className="home-faq" aria-labelledby="home-faq-title">
         <div className="container home-section">

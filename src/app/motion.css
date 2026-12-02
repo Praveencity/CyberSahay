@@ -88,13 +88,11 @@
 }
 .reveal-mask > span {
   display: block;
+  padding-bottom: .12em;
+  margin-bottom: -.12em;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
-
   /* Initial page / editorial heading animation */
   .library-hero, .guide-heading, .reading > h1, .editorial > h1 {
     animation: enter-content var(--motion-enter) var(--motion-ease) backwards;
@@ -209,9 +207,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
   [data-parallax] {
     transform: none !important;
   }

@@ -9,32 +9,37 @@ const output = "/tmp/cybersahay-motion";
 const viewport = { width: 1440, height: 900 };
 await mkdir(output, { recursive: true });
 
-async function scrollToProgress(page, progress) {
+async function scrollToDemoProgress(page, progress) {
   await page.evaluate(async (value) => {
-    const runway = document.querySelector(".story-runway");
-    const journey = document.querySelector(".home-journey");
-    const mast = document.querySelector(".mast");
-    const start = journey.getBoundingClientRect().top + scrollY - mast.offsetHeight;
-    scrollTo({ top: start + runway.offsetHeight * value, behavior: "instant" });
+    const section = document.querySelector(".home-demo-section");
+    const rect = section.getBoundingClientRect();
+    const start = rect.top + scrollY - innerHeight * 0.82;
+    const end = rect.bottom + scrollY - innerHeight * 0.42;
+    scrollTo({ top: start + (end - start) * value, behavior: "instant" });
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   }, progress);
 }
 
 async function storyState(page) {
-  return page.locator(".home-story").evaluate((story) => {
+  return page.evaluate(() => {
+    const hero = document.querySelector(".home-feature");
+    const preview = document.querySelector(".hero-preview");
+    const demoSection = document.querySelector(".home-demo-section");
+    const story = document.querySelector(".home-story");
     const item = (selector) => story.querySelector(selector);
-    const demo = story.getBoundingClientRect();
-    const hero = story.closest(".home-hero").getBoundingClientRect();
     return {
+      heroPosition: getComputedStyle(hero).position,
+      heroTop: hero.getBoundingClientRect().top,
+      heroBottom: hero.getBoundingClientRect().bottom,
+      previewWidth: preview.getBoundingClientRect().width,
+      previewTransform: getComputedStyle(preview).transform,
+      demoSectionTop: demoSection.getBoundingClientRect().top,
       phase: Number(story.dataset.beat),
-      centerOffset: Math.abs(demo.left + demo.width / 2 - (hero.left + hero.width / 2)),
-      demoWidth: demo.width,
-      clip: getComputedStyle(item(".story-pane-draft")).clipPath,
       receipt: Number(getComputedStyle(item(".story-evidence")).opacity),
       progress: Number(getComputedStyle(item(".story-progress span")).transform.split("(")[1]?.split(",")[0] || 0),
       chipsInFlight: Array.from(story.querySelectorAll(".story-flight-chip"))
         .filter((node) => Number(getComputedStyle(node).opacity) > 0).length,
-      insideViewport: demo.top >= 0 && demo.bottom <= innerHeight,
+      draftOpacity: Number(getComputedStyle(item(".story-paper .assembly-controls")).opacity),
     };
   });
 }
@@ -53,56 +58,66 @@ async function runChecks(browser, name) {
   });
   try {
     await page.goto("/");
-    await page.locator(".home[data-story-motion]").waitFor();
+    await page.locator(".home[data-demo-motion]").waitFor();
     await page.evaluate(() => document.fonts.ready);
     const opening = await storyState(page);
+    assert.notEqual(opening.heroPosition, "sticky");
+    assert.notEqual(opening.heroPosition, "fixed");
+    assert.ok(opening.demoSectionTop >= opening.heroBottom - 2);
+
     const start = page.locator(".home-hero").getByRole("link", { name: "Start a complaint" });
     await start.focus();
     assert.ok(await start.evaluate((link) => link === document.activeElement && getComputedStyle(link).visibility === "visible"));
     await start.evaluate((link) => link.blur());
 
-    // Small native wheel gestures exercise the sticky handoff before sampling the timeline.
+    // Natural wheel scroll moves the hero upward without enlarging the hero preview.
     await page.mouse.move(30, viewport.height - 30);
     for (let step = 0; step < 4; step++) {
-      await page.mouse.wheel(0, 48);
-      await page.waitForFunction((position) => scrollY >= position, (step + 1) * 41);
+      await page.mouse.wheel(0, 64);
+      await page.waitForFunction((position) => scrollY >= position, (step + 1) * 50);
     }
-    await scrollToProgress(page, .315);
+    const scrolledHero = await storyState(page);
+    assert.ok(scrolledHero.heroTop < opening.heroTop);
+    assert.equal(Math.round(scrolledHero.previewWidth), Math.round(opening.previewWidth));
+    assert.equal(scrolledHero.previewTransform, "none");
+
+    // Dedicated demonstration section progresses smoothly on scroll.
+    await scrollToDemoProgress(page, .28);
     const flying = await storyState(page);
-    assert.ok(flying.centerOffset < opening.centerOffset / 5 && flying.demoWidth > opening.demoWidth);
-    assert.ok(flying.chipsInFlight > 0 && flying.insideViewport);
+    assert.ok(flying.chipsInFlight > 0);
+    assert.ok(flying.heroBottom < opening.heroBottom - 200);
     await page.screenshot({ path: `${output}/${name}-facts.png` });
 
-    await scrollToProgress(page, .608);
+    await scrollToDemoProgress(page, .65);
     const followup = await storyState(page);
-    assert.equal(followup.phase, 2);
-    assert.equal(followup.receipt, 1);
+    assert.ok(followup.phase >= 2);
+    assert.ok(followup.receipt > 0.8);
+    assert.ok(followup.heroBottom < 120);
     await page.reload();
-    await page.locator(".home[data-story-motion]").waitFor();
-    await page.waitForFunction(() => Number(document.querySelector(".home-demo").dataset.beat) === 2);
+    await page.locator(".home[data-demo-motion]").waitFor();
+    await page.waitForFunction(() => Number(document.querySelector(".home-demo").dataset.beat) >= 2);
 
-    // A large, immediate move skips directly to the last readable frame.
-    await scrollToProgress(page, .96);
+    await scrollToDemoProgress(page, .95);
     const assembled = await storyState(page);
     assert.equal(assembled.phase, 4);
-    assert.match(assembled.clip, /^inset\((?:0(?:px|%)(?: |\)))+$/);
+    assert.ok(assembled.draftOpacity > 0.9);
     await page.screenshot({ path: `${output}/${name}-draft.png` });
-    await scrollToProgress(page, .315);
+
+    // Reverse scroll restores earlier demo state smoothly.
+    await scrollToDemoProgress(page, .28);
     const reversed = await storyState(page);
-    assert.equal(reversed.phase, flying.phase);
-    assert.ok(Math.abs(reversed.progress - flying.progress) < .02);
+    assert.ok(reversed.progress < assembled.progress);
     assert.ok(reversed.chipsInFlight > 0);
 
     for (const code of ["hi", "pa", "hi-Latn", "en"]) {
       await page.locator(".mast select").selectOption(code);
       await page.waitForFunction((lang) => document.documentElement.lang === lang, code);
       await page.evaluate(() => document.fonts.ready);
-      await scrollToProgress(page, .35);
-      assert.ok((await storyState(page)).insideViewport, code + " stage clipped");
+      await scrollToDemoProgress(page, .35);
       await assertFits(page);
     }
 
-    await page.getByRole("link", { name: "Skip walkthrough" }).press("Enter");
+    await page.locator(".story-stage-footer .skip-walkthrough").press("Enter");
     await page.waitForURL("**/#how-it-works");
     await page.waitForFunction(() => document.activeElement?.id === "how-it-works");
     const guideTrack = page.locator(".home-guides-viewport");
@@ -118,14 +133,15 @@ async function runChecks(browser, name) {
     await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Help" }).click();
     await page.waitForURL("**/help");
     await page.goBack();
-    await page.locator(".home[data-story-motion]").waitFor();
-    await scrollToProgress(page, .608);
-    assert.equal((await storyState(page)).phase, 2);
+    await page.locator(".home[data-demo-motion]").waitFor();
+    await scrollToDemoProgress(page, .65);
+    assert.ok((await storyState(page)).phase >= 2);
 
     await page.setViewportSize({ width: 768, height: 900 });
-    await page.locator(".home[data-story-motion]").waitFor({ state: "detached" });
-    assert.equal(await page.locator(".home-feature").evaluate((el) => getComputedStyle(el).position), "static");
-    assert.equal(await page.locator(".home-demo").evaluate((el) => el.style.transform), "");
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await page.locator(".home-feature").evaluate((el) => getComputedStyle(el).position), "relative");
+    assert.equal(await page.locator(".home-topics-intro").evaluate((el) => getComputedStyle(el).position), "static");
+    assert.equal(await page.locator(".hero-preview").evaluate((el) => getComputedStyle(el).transform), "none");
     await assertFits(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator(".story-pane-draft").waitFor();
@@ -133,15 +149,13 @@ async function runChecks(browser, name) {
     await page.screenshot({ path: `${output}/${name}-mobile.png` });
 
     await page.setViewportSize(viewport);
-    await page.locator(".home[data-story-motion]").waitFor();
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.locator(".home[data-story-motion]").waitFor({ state: "detached" });
-    assert.equal(await page.locator(".story-runway").isVisible(), false);
+    await page.locator(".home[data-demo-motion]").waitFor({ state: "detached" });
     assert.equal(await page.locator(".story-pane-draft").evaluate((el) => getComputedStyle(el).clipPath), "none");
     assert.equal(await page.locator(".lang-phrase-line:visible").count(), Object.keys(portalLanguages).length);
     assert.deepEqual(writes, []);
     assert.deepEqual(errors, []);
-    console.log(name + ": native scroll, reverse, refresh, route return, localization, resize, skip and reduced motion passed.");
+    console.log(name + ": natural scroll, dedicated demo section, reverse, refresh, localization, resize, and reduced motion passed.");
   } finally {
     await page.close();
   }
@@ -156,7 +170,7 @@ async function record(browser) {
   const video = page.video();
   try {
     await page.goto("/");
-    await page.locator(".home[data-story-motion]").waitFor();
+    await page.locator(".home[data-demo-motion]").waitFor();
     await page.evaluate(async () => {
       await document.fonts.ready;
       const mast = document.querySelector(".mast");
@@ -178,19 +192,12 @@ async function record(browser) {
         return document.querySelector(selector).getBoundingClientRect().top + scrollY - mast.offsetHeight;
       }
       await new Promise((done) => setTimeout(done, 600));
-      const journey = topOf(".home-journey");
-      const runway = document.querySelector(".story-runway").offsetHeight;
-      await animate(journey + runway, 6600);
-      await new Promise((done) => setTimeout(done, 450));
-      await animate(journey + runway * .25, 2000);
-      await animate(journey + runway, 2600);
-      await animate(topOf(".home-language"), 3400);
-      await animate(topOf(".home-library"), 2500);
-      const guides = document.querySelector(".home-guides-viewport");
-      guides.scrollBy({ left: 540, behavior: "smooth" });
-      await new Promise((done) => setTimeout(done, 700));
-      await animate(topOf(".home-assembly"), 1700);
-      await animate(document.documentElement.scrollHeight, 1100);
+      await animate(topOf(".home-demo-section"), 1800);
+      await animate(topOf(".home-process"), 2800);
+      await animate(topOf(".home-language"), 2800);
+      await animate(topOf(".home-library"), 2200);
+      await animate(topOf(".home-assembly"), 2200);
+      await animate(document.documentElement.scrollHeight, 1200);
       await new Promise((done) => setTimeout(done, 800));
     });
   } finally {

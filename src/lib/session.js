@@ -1,7 +1,6 @@
 import { createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { portalLanguages } from "../config/languages.js";
-export { validEmail } from "./account-validation.js";
 
 const derive = promisify(scrypt);
 
@@ -79,6 +78,17 @@ export function verifySession(token) {
 
 export function validLanguage(value) {
   return typeof value === "string" && Object.hasOwn(portalLanguages, value);
+}
+
+export function validEmail(value) {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const email = value.trim().toLowerCase();
+  if (email.length < 3 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return null;
+  }
+  return email;
 }
 
 // Store the random salt alongside the scrypt digest so login can repeat the derivation.
