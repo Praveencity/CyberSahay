@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import { Check, Copy, Download, ExternalLink, Pencil, RefreshCw, X } from "lucide-react";
-import { portalLanguages } from "@/config/languages";
 import { documentLanguageFor } from "@/lib/complaints/assistance";
-import { Notice } from "../ui/PortalUI";
+import { Notice, LanguageSelect } from "../ui/PortalUI";
 import { formatComplaintText } from "@/lib/complaints/document";
 import { Draft } from "./ComplaintPreview";
 
@@ -72,13 +71,13 @@ export default function ComplaintPreviewDialog({
           </div>
           <footer className="conversation-preview-actions">
             <div className="preview-document-tools">
-              <label className="portal-field">
-                {w("documentLanguage")}
-                <select value={documentLanguageFor(currentComplaint)} disabled={busy}
-                  onChange={(event) => onSave({ documentLanguage: event.target.value })}>
-                  {Object.entries(portalLanguages).map(([id, name]) => <option value={id} key={id}>{name}</option>)}
-                </select>
-              </label>
+              <LanguageSelect
+                label={w("documentLanguage")}
+                value={documentLanguageFor(currentComplaint)}
+                disabled={busy}
+                menuPlacement="up"
+                onChange={(nextLang) => onSave({ documentLanguage: nextLang })}
+              />
               <button className="portal-secondary" type="button" disabled={busy}
                 onClick={() => onSave({ regenerateNarrative: true })}>
                 <RefreshCw size={16} aria-hidden="true" />{w(busy ? "saving" : "regenerateDraft")}

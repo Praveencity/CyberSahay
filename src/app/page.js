@@ -45,13 +45,13 @@ const topicDescriptions = {
 const questions = ["What", "File", "Missing", "Languages", "Edit", "Report", "Privacy"];
 
 function OfficialLink({ children }) {
-  return <a href={nationalCybercrimePortal} target="_blank" rel="noopener noreferrer">{children}</a>;
+  return <a href={nationalCybercrimePortal} target="_blank" rel="noopener noreferrer"><span>{children}</span></a>;
 }
 
 function StartComplaint({ children }) {
   return (
     <Link className="btn home-start" href="/assistant">
-      {children}<ArrowRight size={17} aria-hidden="true" />
+      <span>{children}</span><ArrowRight size={17} aria-hidden="true" />
     </Link>
   );
 }
@@ -90,7 +90,7 @@ export default function Home() {
           <p><strong id="home-urgent-title">{w("homeUrgent")}</strong>{" "}{w("homeBank")}</p>
           <div className="home-urgent-actions">
             <a className="home-call" href={`tel:${financialFraudHelpline}`}>
-              <PhoneCall size={14} aria-hidden="true" />{w("homeCall")} {financialFraudHelpline}
+              <PhoneCall size={14} aria-hidden="true" /><span>{w("homeCall")} {financialFraudHelpline}</span>
             </a>
             <OfficialLink>{w("homeOfficial")}</OfficialLink>
           </div>
@@ -110,11 +110,11 @@ export default function Home() {
                 <StartComplaint>{w("homeStart")}</StartComplaint>
                 {user ? (
                   <Link className="btn secondary" href="/complaints?filter=drafts">
-                    <History size={16} aria-hidden="true" />{w("homeResume")}
+                    <History size={16} aria-hidden="true" /><span>{w("homeResume")}</span>
                   </Link>
                 ) : (
                   <a className="btn secondary" href="#how-it-works">
-                    <ArrowDown size={16} aria-hidden="true" />{w("homeHowLink")}
+                    <ArrowDown size={16} aria-hidden="true" /><span>{w("homeHowLink")}</span>
                   </a>
                 )}
               </div>
@@ -168,7 +168,7 @@ export default function Home() {
               <span>{w("homeAssistantHeading")}</span>
             </h2>
             <p>{w("homeAssistantIntro")}</p>
-            <Link className="home-text-link" href="/assistant">{w("homeFreeform")}<ArrowRight size={16} aria-hidden="true" /></Link>
+            <Link className="home-text-link" href="/assistant"><span>{w("homeFreeform")}</span><ArrowRight size={16} aria-hidden="true" /></Link>
             <div className="home-editorial-frame">
               <Image
                 className="home-editorial-image"
@@ -202,7 +202,7 @@ export default function Home() {
               <span>{w("homeTopics")}</span>
             </h2>
             <p>{w("homeTopicsBody")}</p>
-            <Link className="home-text-link" href="/awareness">{w("homeLibrary")}<ArrowRight size={16} aria-hidden="true" /></Link>
+            <Link className="home-text-link" href="/awareness"><span>{w("homeLibrary")}</span><ArrowRight size={16} aria-hidden="true" /></Link>
           </div>
           <div className="home-topic-grid">
             {Object.entries(groups).map(([id, [Icon, ...name]], index) => (
@@ -275,7 +275,7 @@ export default function Home() {
               <button type="button" className="home-guide-nav" aria-label={w("nextGuide")} onClick={() => nudgeGuides(1)}>
                 <ChevronRight size={18} aria-hidden="true" />
               </button>
-              <Link className="home-text-link" href="/awareness">{w("homeLibrary")}<ArrowRight size={16} aria-hidden="true" /></Link>
+              <Link className="home-text-link" href="/awareness"><span>{w("homeLibrary")}</span><ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
           </div>
           <div className="home-guides-viewport" ref={guidesViewportRef}>

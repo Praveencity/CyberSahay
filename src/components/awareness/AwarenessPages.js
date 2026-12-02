@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useLanguage } from "../layout/LanguageProvider";
+import LanguageDropdown from "../ui/LanguageDropdown";
 import { useParallax, useScrollReveal } from "@/hooks/useScrollReveal";
 import { toggleSavedGuide, useSavedGuides } from "@/hooks/useSavedGuides";
 import {
@@ -48,17 +49,24 @@ function useAwarenessLanguage(requestedLanguage) {
 
 function AwarenessLanguageSelect({ slug, group, lang, saved, t }) {
   const router = useRouter();
+  const { transition } = useLanguage();
+  const label = t("Guide language", "मार्गदर्शिका की भाषा", "ਗਾਈਡ ਦੀ ਭਾਸ਼ਾ");
   return (
-    <label className="awareness-languages">
-      <strong>{t("Guide language", "मार्गदर्शिका की भाषा", "ਗਾਈਡ ਦੀ ਭਾਸ਼ਾ")}</strong>
-      <select value={lang} onChange={(event) => {
-        router.push(awarenessPath({ slug, group, lang: event.target.value, saved }), { scroll: false });
-      }}>
-        {Object.entries(awarenessLanguages).map(([id, name]) => (
-          <option value={id} lang={id} key={id}>{name}</option>
-        ))}
-      </select>
-    </label>
+    <div className="awareness-languages">
+      <strong>{label}</strong>
+      <LanguageDropdown
+        options={awarenessLanguages}
+        value={lang}
+        ariaLabel={label}
+        variant="field"
+        menuAlign="start"
+        onChange={(nextLang) => {
+          transition(() => {
+            router.push(awarenessPath({ slug, group, lang: nextLang, saved }), { scroll: false });
+          });
+        }}
+      />
+    </div>
   );
 }
 
@@ -589,66 +597,7 @@ function Official({ translate, id }) {
   );
 }
 
-export function Help() {
-  const { t } = useLanguage();
-  const entries = [
-    [
-      t(
-        "How do I prepare a complaint?",
-        "शिकायत कैसे तैयार करूँ?",
-        "ਸ਼ਿਕਾਇਤ ਕਿਵੇਂ ਤਿਆਰ ਕਰਾਂ?",
-      ),
-      t(
-        "Sign in, describe the incident, then answer one question at a time. Review the details and correct anything that is inaccurate.",
-        "लॉग इन करें, घटना बताएं और एक-एक सवाल का उत्तर दें। विवरण जाँचें और गलतियाँ सुधारें।",
-        "ਲਾਗ ਇਨ ਕਰੋ, ਘਟਨਾ ਦੱਸੋ ਤੇ ਇੱਕ-ਇੱਕ ਸਵਾਲ ਦਾ ਜਵਾਬ ਦਿਓ। ਵੇਰਵੇ ਚੈੱਕ ਕਰਕੇ ਗਲਤੀਆਂ ਸੁਧਾਰੋ।",
-      ),
-    ],
-    [
-      t(
-        "What evidence should I keep?",
-        "कौन से सबूत रखूँ?",
-        "ਕਿਹੜੇ ਸਬੂਤ ਰੱਖਾਂ?",
-      ),
-      t(
-        "Keep original messages, dates, transaction references and screenshots in a safe place. Describe the evidence without sharing passwords, PINs or OTPs.",
-        "मूल संदेश, तारीखें, लेनदेन संदर्भ और स्क्रीनशॉट सुरक्षित रखें। पासवर्ड, पिन या ओटीपी साझा किए बिना सबूत बताएं।",
-        "ਅਸਲ ਸੁਨੇਹੇ, ਤਾਰੀਖਾਂ, ਲੈਣ-ਦੇਣ ਹਵਾਲੇ ਅਤੇ ਸਕਰੀਨਸ਼ਾਟ ਸੰਭਾਲੋ। ਪਾਸਵਰਡ, ਪਿੰਨ ਜਾਂ ਓਟੀਪੀ ਸਾਂਝੇ ਕੀਤੇ ਬਿਨਾਂ ਸਬੂਤ ਦੱਸੋ।",
-      ),
-    ],
-    [
-      t(
-        "How do I download and submit?",
-        "डाउनलोड और जमा कैसे करूँ?",
-        "ਡਾਊਨਲੋਡ ਅਤੇ ਜਮ੍ਹਾਂ ਕਿਵੇਂ ਕਰਾਂ?",
-      ),
-      t(
-        "Open the draft preview and download the PDF. Submit separately through the official portal or your local police station.",
-        "मसौदे का पूर्वावलोकन खोलें और पीडीएफ डाउनलोड करें। आधिकारिक पोर्टल या थाने में अलग से जमा करें।",
-        "ਖਰੜੇ ਦੀ ਝਲਕ ਖੋਲ੍ਹੋ ਤੇ ਪੀਡੀਐੱਫ ਡਾਊਨਲੋਡ ਕਰੋ। ਅਧਿਕਾਰਤ ਪੋਰਟਲ ਜਾਂ ਥਾਣੇ ਵਿੱਚ ਵੱਖਰੇ ਤੌਰ ਤੇ ਜਮ੍ਹਾਂ ਕਰੋ।",
-      ),
-    ],
-  ];
-  return (
-    <main className="reading">
-      <h1>{t("Help and resources", "सहायता और संसाधन", "ਮਦਦ ਅਤੇ ਸਰੋਤ")}</h1>
-      {entries.map(([q, a]) => (
-        <details key={q}>
-          <summary>{q}</summary>
-          <p>{a}</p>
-        </details>
-      ))}
-      <Link href="/privacy">
-        {t(
-          "Privacy and data handling",
-          "गोपनीयता और डेटा",
-          "ਪਰਦੇਦਾਰੀ ਅਤੇ ਡਾਟਾ",
-        )}
-      </Link>
-      <Official id="official-reporting" />
-    </main>
-  );
-}
+export { default as Help } from "../help/HelpCentre";
 
 export function Information({ kind }) {
   const { t } = useLanguage();

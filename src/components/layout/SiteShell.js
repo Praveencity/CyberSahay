@@ -3,10 +3,11 @@ import { portalLanguages } from "@/config/languages";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useState, useEffect, useRef } from "react";
-import { ArrowUp, ChevronDown, CircleUser, ExternalLink, Globe, LayoutDashboard, Menu, PhoneCall, ShieldCheck, X } from "lucide-react";
+import { ArrowUp, CircleUser, ExternalLink, LayoutDashboard, Menu, PhoneCall, ShieldCheck, X } from "lucide-react";
 import { nationalCybercrimePortal, financialFraudHelpline } from "@/config/reporting";
 import { words } from "@/locales/portal";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
+import LanguageDropdown from "../ui/LanguageDropdown";
 import { useLanguage } from "./LanguageProvider";
 
 const workspaceRoute = /^\/(?:assistant|dashboard|complaints|profile|admin|editor)(?:\/|$)/;
@@ -115,15 +116,16 @@ export function Header() {
         </nav>
         <div className="mast-actions">
           <div className="mast-extra">{extraLink}</div>
-          <label className="lang">
-            <Globe size={15} aria-hidden="true" />
-            <select aria-label={siteLanguage} title={siteLanguage} value={lang} onChange={(e) => setLang(e.target.value)}>
-              {Object.entries(portalLanguages).map(([id, name]) => (
-                <option key={id} value={id} lang={id}>{name}</option>
-              ))}
-            </select>
-            <ChevronDown className="lang-chevron" size={13} aria-hidden="true" />
-          </label>
+          <LanguageDropdown
+            options={portalLanguages}
+            value={lang}
+            onChange={setLang}
+            ariaLabel={siteLanguage}
+            title={siteLanguage}
+            variant="mast"
+            showGlobe
+            menuAlign="end"
+          />
           <Link className="btn small mast-account" href={accountHref} aria-label={accountLabel} aria-current={activeAccount}
             onClick={() => setMenuPath(null)}>
             <AccountIcon size={16} strokeWidth={1.9} aria-hidden="true" /><span>{accountLabel}</span>

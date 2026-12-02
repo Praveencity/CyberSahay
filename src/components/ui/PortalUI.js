@@ -21,6 +21,7 @@ import { portalLanguages } from "@/config/languages";
 import { useLanguage } from "@/components/layout/LanguageProvider";
 import { useText } from "@/hooks/useText";
 import { api } from "@/lib/api";
+import LanguageDropdown from "./LanguageDropdown";
 import "./portal.css";
 
 // Show an error banner with an optional Retry button.
@@ -43,23 +44,31 @@ export function Notice({ error, onRetry, retryLabel = "retry", disabled = false 
 }
 
 // Language selector used inside complaint screens.
-export function LanguageSelect({ value, onChange, disabled, label }) {
+export function LanguageSelect({
+  value,
+  onChange,
+  disabled,
+  label,
+  options = portalLanguages,
+  menuPlacement = "down",
+  menuAlign = "start",
+}) {
   const { w } = useText();
+  const fieldLabel = label || w("lang");
   return (
-    <label className="portal-field">
-      {label || w("lang")}
-      <select
-        disabled={disabled}
+    <div className="portal-field">
+      <span className="portal-field-label">{fieldLabel}</span>
+      <LanguageDropdown
+        options={options}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {Object.entries(portalLanguages).map(([id, name]) => (
-          <option key={id} value={id}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </label>
+        onChange={onChange}
+        disabled={disabled}
+        ariaLabel={fieldLabel}
+        variant="field"
+        menuPlacement={menuPlacement}
+        menuAlign={menuAlign}
+      />
+    </div>
   );
 }
 
@@ -117,11 +126,11 @@ export function Workspace({ children, section }) {
               {links.map(([key, href, Icon, titleKey]) => (
                 <Link key={key} aria-current={key === section ? "page" : undefined} href={href}
                   onClick={() => setMenuOpen(false)}>
-                  <Icon size={18} aria-hidden="true" />{w(titleKey || key)}
+                  <Icon size={18} aria-hidden="true" /><span>{w(titleKey || key)}</span>
                 </Link>
               ))}
               {title === "dashboardAccount" && (
-                <button type="button" onClick={logout}><LogOut size={18} aria-hidden="true" />{w("logout")}</button>
+                <button type="button" onClick={logout}><LogOut size={18} aria-hidden="true" /><span>{w("logout")}</span></button>
               )}
             </div>
           ))}

@@ -196,6 +196,150 @@
   .checklist-progress span {
     transition: inline-size 220ms var(--ease-standard);
   }
+}
+
+@keyframes lang-label-swap {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes lang-menu-in {
+  from { opacity: 0; transform: translateY(-5px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes lang-menu-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+
+@keyframes lang-text-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lang-display-text {
+    animation: lang-label-swap 180ms var(--ease-out) both;
+  }
+  .lang-menu[data-state="open"] {
+    animation: lang-menu-in 180ms var(--ease-out) both;
+  }
+  .lang-menu[data-state="closing"] {
+    animation: lang-menu-out 140ms ease-in both;
+  }
+
+  /* Scoped language transitions: fade & softly translate only translated copy and labels
+     while preserving nav structure, CyberSahay logos, gradients, illustrations, icons,
+     form inputs, sidebars, user chat messages and GSAP showcase choreography. */
+  html[data-lang-phase="out"] :is(
+    .mast nav > a,
+    .mast .join-nav,
+    .mast .mast-account span,
+    .mast .lang-display-text,
+    .foot h3,
+    .foot p,
+    .foot nav a,
+    .foot-column a span,
+    .foot-column li > a:not(.foot-official-link),
+    .foot-top span,
+    .foot-copyright,
+    main:not([data-custom-lang="true"]) :is(
+      h1, h2, h3, h4,
+      p:not(.chat-message.mine p):not(.chat-message-file),
+      dt,
+      label:not(.lang-control),
+      .portal-field-label,
+      .awareness-languages > strong,
+      summary, legend,
+      .btn > span, .portal-primary > span, .portal-secondary > span,
+      .home-text-link span, .home-urgent a span, .home-starters a span,
+      .home-language-links a, .home-card-categories li, .home-faq details p,
+      .awareness-topic :is(.topic-kind, span),
+      .library-filters a, .library-views a, .awareness-sections a,
+      .guide-contents a, .guide-save, .guide-back, .guide-action-links a,
+      .portal-rail-title, .portal-rail nav :is(a, button) span,
+      .portal-list-filters a, .portal-pill, .portal-link,
+      .help-faq-title-group, .help-faq-link span, .help-category-btn-label span,
+      .help-official-call span, .help-official-portal span, .help-official-tag,
+      .help-privacy-list li, .help-workflow-note span,
+      .auth-overview li,
+      .chat-starter-copy strong, .chat-starter-copy small,
+      .chat-welcome-guidance :is(a, button),
+      .chat-side-links :is(a, button),
+      .chat-recent p, .chat-suggested button,
+      .incident-secondary
+    ):not(.lang-phrase-line):not(.lang-phrase-line *):not(.home-story *)
+  ),
+  .conversation-workspace[data-workspace-lang-phase="out"] :is(
+    h1, h2, h3, h4,
+    p:not(.chat-message.mine p):not(.chat-message-file),
+    dt,
+    .portal-field-label,
+    .chat-starter-copy strong, .chat-starter-copy small,
+    .chat-welcome-guidance :is(a, button),
+    .chat-side-links :is(a, button),
+    .chat-recent p, .chat-suggested button,
+    .portal-primary > span, .portal-secondary > span, .portal-link,
+    .incident-secondary, summary
+  ) {
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity 125ms ease-in, transform 125ms ease-in;
+  }
+
+  html[data-lang-phase="in"] :is(
+    .mast nav > a,
+    .mast .join-nav,
+    .mast .mast-account span,
+    .foot h3,
+    .foot p,
+    .foot nav a,
+    .foot-column a span,
+    .foot-column li > a:not(.foot-official-link),
+    .foot-top span,
+    .foot-copyright,
+    main:not([data-custom-lang="true"]) :is(
+      h1, h2, h3, h4,
+      p:not(.chat-message.mine p):not(.chat-message-file),
+      dt,
+      label:not(.lang-control),
+      .portal-field-label,
+      .awareness-languages > strong,
+      summary, legend,
+      .btn > span, .portal-primary > span, .portal-secondary > span,
+      .home-text-link span, .home-urgent a span, .home-starters a span,
+      .home-language-links a, .home-card-categories li, .home-faq details p,
+      .awareness-topic :is(.topic-kind, span),
+      .library-filters a, .library-views a, .awareness-sections a,
+      .guide-contents a, .guide-save, .guide-back, .guide-action-links a,
+      .portal-rail-title, .portal-rail nav :is(a, button) span,
+      .portal-list-filters a, .portal-pill, .portal-link,
+      .help-faq-title-group, .help-faq-link span, .help-category-btn-label span,
+      .help-official-call span, .help-official-portal span, .help-official-tag,
+      .help-privacy-list li, .help-workflow-note span,
+      .auth-overview li,
+      .chat-starter-copy strong, .chat-starter-copy small,
+      .chat-welcome-guidance :is(a, button),
+      .chat-side-links :is(a, button),
+      .chat-recent p, .chat-suggested button,
+      .incident-secondary
+    ):not(.lang-phrase-line):not(.lang-phrase-line *):not(.home-story *)
+  ),
+  .conversation-workspace[data-workspace-lang-phase="in"] :is(
+    h1, h2, h3, h4,
+    p:not(.chat-message.mine p):not(.chat-message-file),
+    dt,
+    .portal-field-label,
+    .chat-starter-copy strong, .chat-starter-copy small,
+    .chat-welcome-guidance :is(a, button),
+    .chat-side-links :is(a, button),
+    .chat-recent p, .chat-suggested button,
+    .portal-primary > span, .portal-secondary > span, .portal-link,
+    .incident-secondary, summary
+  ) {
+    animation: lang-text-in 270ms var(--ease-out) both;
+  }
 
   /* Desktop-only restrained parallax variable */
   @media (min-width: 960px) {
@@ -207,6 +351,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .lang-display-text,
+  .lang-menu {
+    animation: none !important;
+  }
+  .lang-chevron {
+    transition: none !important;
+  }
   [data-parallax] {
     transform: none !important;
   }

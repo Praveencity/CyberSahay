@@ -14,8 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import FeedSharing from "../feed/FeedSharing";
-import { Notice, Workspace } from "../ui/PortalUI";
-import { portalLanguages } from "@/config/languages";
+import { LanguageSelect, Notice, Workspace } from "../ui/PortalUI";
 import { useText } from "@/hooks/useText";
 import { useResource } from "@/hooks/useResource";
 import { api } from "@/lib/api";
@@ -191,13 +190,12 @@ export default function ComplaintReview({ id, preview = false, initialEdit = fal
       {complaint && !edit && (
         <>
           <div className="portal-actions portal-toolbar">
-            <label className="portal-field">
-              {w("documentLanguage")}
-              <select value={documentLanguageFor(complaint)} disabled={busy || conflict}
-                onChange={(event) => saveUpdate({ documentLanguage: event.target.value })}>
-                {Object.entries(portalLanguages).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-              </select>
-            </label>
+            <LanguageSelect
+              label={w("documentLanguage")}
+              value={documentLanguageFor(complaint)}
+              disabled={busy || conflict}
+              onChange={(nextLang) => saveUpdate({ documentLanguage: nextLang })}
+            />
             <button
               className="portal-primary"
               onClick={download}

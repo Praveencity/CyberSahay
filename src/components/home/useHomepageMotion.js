@@ -31,7 +31,11 @@ export function useHomepageMotion(homeRef, lang) {
   useEffect(() => {
     if (!homeRef.current) return;
     const frame = requestAnimationFrame(() => ScrollTrigger.refresh());
-    return () => cancelAnimationFrame(frame);
+    const settleTimer = window.setTimeout(() => ScrollTrigger.refresh(), 290);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(settleTimer);
+    };
   }, [homeRef, lang]);
 
   useLayoutEffect(() => {

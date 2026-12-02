@@ -8,6 +8,7 @@ import { starters } from "@/config/starters";
 import { useResource } from "@/hooks/useResource";
 import { api } from "@/lib/api";
 import { sensitive, isRequired, label, NOT_APPLICABLE } from "@/lib/complaints/workflow";
+import { useScopedLanguageTransition } from "@/components/layout/LanguageProvider";
 import { useText } from "@/hooks/useText";
 import ChatHistory from "./ChatHistory";
 import ChatInput from "./ChatInput";
@@ -23,6 +24,7 @@ import "./assistant.css";
 export default function ComplaintAssistant({ initialId, initialStarter, suggestedStarter }) {
   const router = useRouter();
   const { t: translate, lang } = useText();
+  const { scopedPhase, runScopedTransition } = useScopedLanguageTransition();
   const list = useResource("/api/complaints?stats=0&titles=1");
   const existing = useResource(
     initialId ? "/api/complaints/" + encodeURIComponent(initialId) : null,
@@ -295,23 +297,25 @@ export default function ComplaintAssistant({ initialId, initialStarter, suggeste
   }
 
   async function changeConversationLanguage(value) {
-    if (locked || !currentComplaint) return;
-    setBusy(true);
-    setError("");
-    try {
-      const result = await api("/api/complaints/" + currentComplaint.id, "PATCH", {
-        conversationLanguage: value,
-        version: currentComplaint.version,
-      });
-      updateStoredComplaint(result.complaint);
-    } catch (e) {
-      setError(e.message);
-      if (e.status === 409) {
-        setConflict(true);
+    if (locked || !currentComplaint || value === currentComplaint.language) return;
+    await runScopedTransition(async () => {
+      setBusy(true);
+      setError("");
+      try {
+        const result = await api("/api/complaints/" + currentComplaint.id, "PATCH", {
+          conversationLanguage: value,
+          version: currentComplaint.version,
+        });
+        updateStoredComplaint(result.complaint);
+      } catch (e) {
+        setError(e.message);
+        if (e.status === 409) {
+          setConflict(true);
+        }
+      } finally {
+        setBusy(false);
       }
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   const incidentProps = {
@@ -319,8 +323,17 @@ export default function ComplaintAssistant({ initialId, initialStarter, suggeste
     onPreview: openPreview, disabled: locked, w,
   };
 
+  const customComplaintLang = Boolean(currentComplaint?.language);
+
   return (
-    <main className="conversation-workspace" data-state={starting ? "initial" : "active"} data-incident-open={panelOpen ? "true" : "false"} lang={language}>
+    <main
+      className="conversation-workspace"
+      data-state={starting ? "initial" : "active"}
+      data-incident-open={panelOpen ? "true" : "false"}
+      data-custom-lang={customComplaintLang ? "true" : undefined}
+      data-workspace-lang-phase={scopedPhase !== "idle" ? scopedPhase : undefined}
+      lang={language}
+    >
       <ChatHistory dialogRef={historyDialog} listData={list.data} listError={list.error}
         onReload={list.reload} currentComplaint={currentComplaint} language={language}
         onReporting={openReporting} onStartRecord={startRecord} onLanguageChange={changeConversationLanguage} locked={locked} w={w} />
