@@ -1,6 +1,12 @@
 // The complaint field IDs connect these labels and interview questions to the workflow.
 const en = {
   labels: {
+    startDate: "Incident start date",
+    discoveryDate: "Discovery date",
+    reportDate: "Date reported to an authority",
+    profile: "Impersonating profile or username",
+    authority: "Recipient or concerned authority",
+    source: "How you became aware",
     payment: "UPI / online payment fraud",
     phishing: "Phishing",
     identity: "Identity theft",
@@ -29,7 +35,7 @@ const en = {
     disclosed: "Type of information disclosed",
     loss: "Financial impact",
     misuse: "Identity misuse",
-    source: "How misuse was discovered",
+
     impact: "Impact of incident",
     account: "Affected account identifier",
     recovery: "Recovery attempts",
@@ -64,6 +70,11 @@ const en = {
     missing: "Not provided",
   },
   questions: {
+    startDate: "Incident start date?",
+    discoveryDate: "Discovery date?",
+    reportDate: "Date reported to an authority?",
+    profile: "Do you know the impersonating profile’s username or link?",
+    authority: "Recipient or concerned authority?",
     description:
       "What happened? Please describe the incident in your own words.",
     date: "When did the incident happen? An approximate date is fine.",

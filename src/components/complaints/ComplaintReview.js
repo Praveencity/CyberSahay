@@ -15,11 +15,13 @@ import {
 } from "lucide-react";
 import FeedSharing from "../feed/FeedSharing";
 import { Notice, Workspace } from "../ui/PortalUI";
+import { portalLanguages } from "@/config/languages";
 import { useText } from "@/hooks/useText";
 import { useResource } from "@/hooks/useResource";
 import { api } from "@/lib/api";
 import { formatComplaintText } from "@/lib/complaints/document";
-import { nextField } from "@/lib/complaints/workflow";
+import { assistanceView, documentLanguageFor } from "@/lib/complaints/assistance";
+import { words } from "@/locales/portal";
 import ComplaintConflictCheck from "./ComplaintConflictCheck";
 import ComplaintEditForm from "./ComplaintEditForm";
 import { Draft } from "./ComplaintPreview";
@@ -31,31 +33,29 @@ export { Draft, formatComplaintText };
 // Complaint review & preview screen.
 // Coordinates fetching the complaint, editing fields, saving updates, downloading the PDF,
 // checking conflicts/readiness, and sharing anonymous summaries.
-export default function ComplaintReview({ id, preview = false }) {
+export default function ComplaintReview({ id, preview = false, initialEdit = false }) {
   const router = useRouter();
   const url = "/api/complaints/" + encodeURIComponent(id);
-  const { lang, t, w } = useText();
+  const { lang, t: translate } = useText();
   const resource = useResource(url);
   const complaint = resource.data?.complaint;
   const files = resource.data?.files ?? [];
 
-  const [edit, setEdit] = useState(false);
+  const language = complaint?.language || lang;
+  const w = (key) => words(key, language);
+  const t = (en, hi, pa) => translate(en, hi, pa, language);
+  const view = complaint && assistanceView(complaint, files);
+  const [edit, setEdit] = useState(initialEdit);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
   const [notice, setNotice] = useState("");
   const [copied, setCopied] = useState(false);
 
-  const lastReply = complaint?.messages?.at(-1);
-  const showQuestion =
-    lastReply?.source &&
-    lastReply.language === complaint.language &&
-    lastReply.field === nextField(complaint.category, complaint.answers);
-
   // Shared PATCH helper with 409 optimistic-concurrency handling.
   async function saveUpdate(payload, closeEditForm = false) {
     if (busy || conflict || !complaint) {
-      return;
+      return false;
     }
     setBusy(true);
     setError("");
@@ -69,24 +69,23 @@ export default function ComplaintReview({ id, preview = false }) {
         setEdit(false);
       }
       setNotice("saved");
+      return true;
     } catch (err) {
       setError(err.message);
       if (err.status === 409) {
         setConflict(true);
       }
+      return false;
     } finally {
       setBusy(false);
     }
   }
 
-  function handleSaveForm({ category, relatedCategories, answers, narrative }) {
-    const payload = { category, relatedCategories, answers };
-    if (narrative) {
-      payload.narrative = narrative;
-    } else {
-      payload.regenerateNarrative = true;
-    }
-    saveUpdate(payload, true);
+  function handleSaveForm({ category, relatedCategories, answers, narrative, regenerateNarrative, confirmCategory }) {
+    saveUpdate({ category, relatedCategories, answers, confirmCategory,
+      ...(narrative !== undefined && { narrative }),
+      ...(regenerateNarrative && { regenerateNarrative: true }),
+    }, true);
   }
 
   async function reloadDraft() {
@@ -187,23 +186,22 @@ export default function ComplaintReview({ id, preview = false }) {
 
       {notice && <p role="status">{w(notice)}</p>}
 
-      {!edit && showQuestion && (
-        <p>
-          <small>{w(lastReply.source)}</small>
-          <br />
-          {lastReply.text}
-        </p>
-      )}
-
       {!complaint && !resource.error && <p>{w("loading")}</p>}
 
       {complaint && !edit && (
         <>
           <div className="portal-actions portal-toolbar">
+            <label className="portal-field">
+              {w("documentLanguage")}
+              <select value={documentLanguageFor(complaint)} disabled={busy || conflict}
+                onChange={(event) => saveUpdate({ documentLanguage: event.target.value })}>
+                {Object.entries(portalLanguages).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            </label>
             <button
               className="portal-primary"
               onClick={download}
-              disabled={busy || !complaint.answers.description}
+              disabled={busy || !view.ready}
             >
               <Download size={16} />
               {w(busy ? "loading" : "pdf")}
@@ -212,7 +210,7 @@ export default function ComplaintReview({ id, preview = false }) {
               type="button"
               className="portal-secondary"
               onClick={copyComplaint}
-              disabled={busy}
+              disabled={busy || !view.ready}
             >
               {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
               {copied
@@ -241,7 +239,7 @@ export default function ComplaintReview({ id, preview = false }) {
             </button>
             <button
               type="button"
-              disabled={busy || !complaint.answers.description}
+              disabled={busy || !view.ready}
               className="portal-secondary"
               onClick={() => saveUpdate({ regenerateNarrative: true })}
             >
@@ -277,7 +275,12 @@ export default function ComplaintReview({ id, preview = false }) {
             t={t}
           />
 
-          <Draft c={complaint} files={files} />
+          {view.ready && <Draft c={complaint} files={files} />}
+          {view.ready && <label className="portal-field">
+            <span><input type="checkbox" checked={Boolean(view.state.reviewed)} disabled={busy || conflict}
+              onChange={(e) => saveUpdate({ workspace: { type: "review", reviewed: e.target.checked } })} />
+              {" "}{w("reviewedByYou")}</span>
+          </label>}
 
           {!preview && (
             <FeedSharing
@@ -295,10 +298,11 @@ export default function ComplaintReview({ id, preview = false }) {
               setEdit(true);
               setNotice("");
             }}
-            t={t}
+            w={w}
           />
 
-          <SubmissionGuide complaint={complaint} files={files} t={t} />
+          <SubmissionGuide complaint={complaint} files={files} t={t} w={w}
+            disabled={busy || conflict} onReport={(workspace) => saveUpdate({ workspace })} />
         </>
       )}
 
@@ -308,7 +312,7 @@ export default function ComplaintReview({ id, preview = false }) {
           complaint={complaint}
           busy={busy}
           conflict={conflict}
-          lang={lang}
+          lang={complaint.language}
           t={t}
           w={w}
           onSave={handleSaveForm}

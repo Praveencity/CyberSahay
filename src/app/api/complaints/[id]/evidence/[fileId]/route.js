@@ -1,3 +1,4 @@
+import { invalidComplaintOrigin } from "@/lib/complaints/origin";
 import { db } from "@/lib/db";
 import { getComplaint } from "@/lib/complaints/operations";
 import { listEvidence, reviseEvidenceDraft } from "@/lib/complaints/evidence";
@@ -37,6 +38,8 @@ export async function GET(_request, { params }) {
 }
 
 export async function DELETE(request, { params }) {
+  const originError = invalidComplaintOrigin(request);
+  if (originError) return originError;
   const user = await current();
   if (!user) {
     return Response.json(
@@ -62,24 +65,18 @@ export async function DELETE(request, { params }) {
     );
   }
 
-  const updated = await reviseEvidenceDraft(db, complaint);
-  if (!updated) {
-    return Response.json(
-      { error: "This draft changed. Reload before continuing." },
-      { status: 409 },
-    );
-  }
+  const result = await db.$transaction(async (tx) => {
+    const file = await tx.evidenceFile.findFirst({ where: { id: fileId, complaintId }, select: { id: true } });
+    if (!file) return { error: "Evidence file not found.", status: 404 };
 
-  const { count } = await db.evidenceFile.deleteMany({
-    where: { id: fileId, complaintId },
+    const updated = await reviseEvidenceDraft(tx, complaint);
+    if (!updated) return { error: "This draft changed. Reload before continuing.", status: 409 };
+
+    await tx.evidenceFile.delete({ where: { id: fileId } });
+    const files = await listEvidence(complaintId, tx);
+    return { version: updated.version, files };
   });
-  if (!count) {
-    return Response.json(
-      { error: "Evidence file not found." },
-      { status: 404 },
-    );
-  }
 
-  const files = await listEvidence(complaintId, db);
-  return Response.json({ version: updated.version, files });
+  if (result.error) return Response.json({ error: result.error }, { status: result.status });
+  return Response.json(result);
 }

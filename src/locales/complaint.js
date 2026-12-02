@@ -19,11 +19,19 @@ export const documentText = {
     pa: "ਤਿਆਰੀ ਦੀ ਮਿਤੀ",
     "hi-Latn": "Taiyaari ki Tareekh",
   },
+  to: { en: "To,", hi: "सेवा में,", pa: "ਸੇਵਾ ਵਿਖੇ,", "hi-Latn": "To," },
   recipient: {
-    en: "To,\nThe Officer-in-Charge / Cyber Crime Cell,\nConcerned Police Station / Cyber Crime Authority",
-    hi: "सेवा में,\nप्रभारी अधिकारी / साइबर अपराध प्रकोष्ठ,\nसंबंधित पुलिस थाना / साइबर अपराध प्राधिकरण",
-    pa: "ਸੇਵਾ ਵਿਖੇ,\nਇੰਚਾਰਜ ਅਧਿਕਾਰੀ / ਸਾਈਬਰ ਅਪਰਾਧ ਸੈੱਲ,\nਸਬੰਧਤ ਪੁਲਿਸ ਥਾਣਾ / ਸਾਈਬਰ ਅਪਰਾਧ ਅਥਾਰਟੀ",
-    "hi-Latn": "To,\nThe Officer-in-Charge / Cyber Crime Cell,\nSambandhit Police Station / Cyber Crime Authority",
+    en: "To,\nThe Officer in Charge",
+    hi: "सेवा में,\nप्रभारी अधिकारी",
+    pa: "ਸੇਵਾ ਵਿਖੇ,\nਇੰਚਾਰਜ ਅਧਿਕਾਰੀ",
+    "hi-Latn": "To,\nPrabhari Adhikari",
+  },
+  toConfirm: { en: "To be confirmed", hi: "पुष्टि बाकी है", pa: "ਪੁਸ਼ਟੀ ਬਾਕੀ ਹੈ", "hi-Latn": "Pushti baaki hai" },
+  investigate: {
+    en: "I request that the reported incident be investigated and appropriate action be taken.",
+    hi: "मेरा अनुरोध है कि इस घटना की जाँच की जाए और उचित कार्रवाई की जाए।",
+    pa: "ਬੇਨਤੀ ਹੈ ਕਿ ਇਸ ਘਟਨਾ ਦੀ ਜਾਂਚ ਕਰਕੇ ਢੁੱਕਵੀਂ ਕਾਰਵਾਈ ਕੀਤੀ ਜਾਵੇ।",
+    "hi-Latn": "Mera nivedan hai ki is ghatna ki jaanch karke uchit karvaai ki jaaye.",
   },
   narrativeHeading: {
     en: "Formal Incident Description",

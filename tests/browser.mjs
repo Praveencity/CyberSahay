@@ -1,7 +1,8 @@
 // Run against a disposable, migrated PostgreSQL-backed application.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
 
 const baseURL = process.env.TEST_BASE_URL || "http://localhost:3000";
@@ -18,6 +19,7 @@ try {
       viewport: { width, height: 850 },
     });
     const page = await context.newPage();
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     const password = randomUUID();
     const runtimeErrors = [];
     page.on("pageerror", (error) => runtimeErrors.push(error.message));
@@ -60,6 +62,7 @@ try {
         await page.getByRole("button", { name: "Send", exact: true }).click();
         assert.equal((await saved).status(), 200);
         await page.getByRole("log").getByText(value, { exact: true }).waitFor();
+        await page.locator("[data-pending]").waitFor({ state: "hidden" });
       };
       await send(description);
       await send("Yesterday afternoon");
@@ -70,15 +73,39 @@ try {
         .waitFor();
       const previewArea = width < 600
         ? page.getByRole("dialog", { name: "Complaint details" })
-        : page.locator(".conversation-tools");
+        : page.locator(".incident-sidebar");
       if (width < 600) {
         await page.getByRole("button", { name: "Complaint details" }).click();
       }
       await previewArea.getByRole("button", { name: "Preview complaint", exact: true }).click();
       const preview = page.getByRole("dialog", { name: "Preview complaint" });
-      await preview.getByRole("link", { name: "Open full review & submit" }).click();
+      const documentLanguage = preview.getByLabel("Document language");
+      await documentLanguage.selectOption("hi");
+      await preview.locator("[lang=hi]").first().waitFor();
+      assert.equal(await page.locator(".chat-header select").inputValue(), "en");
+      await documentLanguage.selectOption("en");
+      await preview.locator("[lang=en]").first().waitFor();
+      await preview.getByRole("button", { name: "Copy text", exact: true }).click();
+      await preview.getByRole("button", { name: "Copied", exact: true }).waitFor();
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      assert.match(copied, /phishing email.*verify my account/i);
+      const dialogLayout = await preview.evaluate((dialog) => {
+        const body = dialog.querySelector(".conversation-preview-body");
+        const footer = dialog.querySelector(".conversation-preview-actions");
+        const before = footer.getBoundingClientRect().bottom;
+        body.scrollTop = 300;
+        return { overflow: getComputedStyle(body).overflowY, moved: footer.getBoundingClientRect().bottom !== before, width: dialog.scrollWidth, client: dialog.clientWidth };
+      });
+      assert.equal(dialogLayout.overflow, "auto");
+      assert.equal(dialogLayout.moved, false);
+      assert.equal(dialogLayout.width, dialogLayout.client);
+      await mkdir("/tmp/cybersahay-complaint-preview", { recursive: true });
+      await page.screenshot({ path: `/tmp/cybersahay-complaint-preview/${width}.png` });
+      await preview.getByRole("link", { name: "Open full review" }).click();
       await page.locator(".paper-narrative p").waitFor();
       await page.getByRole("button", { name: "Edit details" }).click();
+      await page.getByRole("button", { name: "Use my account name" }).click();
+      assert.equal(await page.getByLabel("Complainant name", { exact: true }).inputValue(), "Browser test");
       await page
         .getByLabel("Incident description")
         .fill(description + " I kept the message.");
@@ -93,10 +120,14 @@ try {
         .click();
       const download = await downloading;
       assert.equal(await download.failure(), null);
-      assert.equal(
-        (await readFile(await download.path())).subarray(0, 5).toString(),
-        "%PDF-",
-      );
+      const bytes = await readFile(await download.path());
+      assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
+      if (process.env.CHECK_PDF_TEXT) {
+        const extracted = spawnSync("pdftotext", ["-", "-"], { input: bytes, encoding: "utf8" });
+        assert.equal(extracted.status, 0);
+        assert.match(extracted.stdout.replace(/\s+/g, " "), /I kept the message\.|retained the (?:message|email)/i);
+        assert.match(extracted.stdout, /Browser test/);
+      }
       await page.goto("/dashboard");
       await page
         .getByText("Document generated", { exact: true })

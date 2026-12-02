@@ -507,9 +507,9 @@ export function Information({ kind }) {
           </p>
           <p>
             {t(
-              "When an AI provider is configured, it receives selected incident keywords, language and predefined question fields to suggest a category and write follow-up questions. The assistant also works without an AI provider. A session cookie keeps you signed in.",
-              "एआई सेवा चालू होने पर श्रेणी सुझाने और अगला सवाल लिखने के लिए उसे घटना के चुने हुए शब्द, भाषा और तय सवालों के विषय भेजे जाते हैं। सहायक एआई सेवा के बिना भी काम करता है। सत्र कुकी आपको लॉग इन रखती है।",
-              "ਏਆਈ ਸੇਵਾ ਚਾਲੂ ਹੋਣ ਤੇ ਸ਼੍ਰੇਣੀ ਸੁਝਾਉਣ ਅਤੇ ਅਗਲਾ ਸਵਾਲ ਲਿਖਣ ਲਈ ਉਸ ਨੂੰ ਘਟਨਾ ਦੇ ਚੁਣੇ ਸ਼ਬਦ, ਭਾਸ਼ਾ ਅਤੇ ਤੈਅ ਸਵਾਲਾਂ ਦੇ ਵਿਸ਼ੇ ਭੇਜੇ ਜਾਂਦੇ ਹਨ। ਸਹਾਇਕ ਏਆਈ ਸੇਵਾ ਤੋਂ ਬਿਨਾਂ ਵੀ ਕੰਮ ਕਰਦਾ ਹੈ। ਸੈਸ਼ਨ ਕੂਕੀ ਤੁਹਾਨੂੰ ਲਾਗ ਇਨ ਰੱਖਦੀ ਹੈ।",
+              "When AI assistance is enabled, the provider receives your message, recent chat context, relevant incident fields and evidence status. Attachment contents and file names stay in CyberSahay. You can also enter incident details manually. A session cookie keeps you signed in.",
+              "एआई सहायता चालू होने पर सेवा को आपका संदेश, हाल की बातचीत, घटना के संबंधित विवरण और सबूतों की स्थिति भेजी जाती है। फ़ाइलों की सामग्री और नाम CyberSahay में रहते हैं। आप विवरण खुद भी दर्ज कर सकते हैं। सत्र कुकी आपको लॉग इन रखती है।",
+              "ਏਆਈ ਸਹਾਇਤਾ ਚਾਲੂ ਹੋਣ ’ਤੇ ਸੇਵਾ ਨੂੰ ਤੁਹਾਡਾ ਸੁਨੇਹਾ, ਹਾਲੀਆ ਗੱਲਬਾਤ, ਘਟਨਾ ਦੇ ਸਬੰਧਤ ਵੇਰਵੇ ਅਤੇ ਸਬੂਤਾਂ ਦੀ ਹਾਲਤ ਭੇਜੀ ਜਾਂਦੀ ਹੈ। ਫ਼ਾਈਲਾਂ ਦੀ ਸਮੱਗਰੀ ਅਤੇ ਨਾਂ CyberSahay ਵਿੱਚ ਰਹਿੰਦੇ ਹਨ। ਤੁਸੀਂ ਵੇਰਵੇ ਖ਼ੁਦ ਵੀ ਦਰਜ ਕਰ ਸਕਦੇ ਹੋ। ਸੈਸ਼ਨ ਕੂਕੀ ਤੁਹਾਨੂੰ ਲਾਗ ਇਨ ਰੱਖਦੀ ਹੈ।",
             )}
           </p>
         </>

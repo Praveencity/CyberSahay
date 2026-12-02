@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { Building2, Download, ExternalLink, PhoneCall } from "lucide-react";
-import { getCategoryConfig } from "@/config/categories";
+import { financialFraudHelpline, nationalCybercrimePortal, trackCybercrimeReport } from "@/config/reporting";
+import { evidenceOptions } from "@/lib/complaints/assistance";
+import { getRelatedCategories } from "@/lib/complaints/workflow";
 
 function readStoredJson(key, fallback) {
   try {
@@ -14,18 +16,12 @@ function readStoredJson(key, fallback) {
 }
 
 // Displays official submission channels, recommended evidence, and a local filing checklist.
-export default function SubmissionGuide({ complaint, files, t }) {
-  const checklistStorageKey = "cybersahay:filing:" + complaint.id;
-  const ackStorageKey = "cybersahay:ack:" + complaint.id;
+export default function SubmissionGuide({ complaint, files, t, w, onReport, disabled }) {
+  const checklistStorageKey = "cybersahay:filing:" + complaint?.id;
+  const ackStorageKey = "cybersahay:ack:" + complaint?.id;
 
   const [checks, setChecks] = useState(() => readStoredJson(checklistStorageKey, {}));
-  const [ackNumber, setAckNumber] = useState(() => {
-    try {
-      return localStorage.getItem(ackStorageKey) || "";
-    } catch {
-      return "";
-    }
-  });
+  const [reportSaved, setReportSaved] = useState(false);
 
   function toggleCheck(key) {
     setChecks((prev) => {
@@ -37,26 +33,14 @@ export default function SubmissionGuide({ complaint, files, t }) {
     });
   }
 
-  function updateAck(value) {
-    setAckNumber(value);
-    try {
-      localStorage.setItem(ackStorageKey, value);
-    } catch {}
-  }
-
-  const config = getCategoryConfig(complaint.category);
-  const recommendedEvidence =
-    config.evidenceTypes[complaint.language] || config.evidenceTypes.en;
+  const language = complaint?.language || "en";
+  const related = complaint ? getRelatedCategories(complaint.answers, complaint.category) : [];
+  const recommendedEvidence = complaint
+    ? [...new Set(evidenceOptions(complaint.category, related, language).map((item) => item.title))]
+    : [];
+  const report = complaint?.answers?._assistance?.report;
 
   const checklistItems = [
-    [
-      "govId",
-      t(
-        "Government Photo ID ready (Aadhaar, PAN, or Voter ID — required on cybercrime.gov.in & police stations)",
-        "सरकारी फोटो पहचान पत्र तैयार रखें (आधार, पैन या वोटर आईडी — cybercrime.gov.in और पुलिस स्टेशन पर आवश्यक)",
-        "ਸਰਕਾਰੀ ਫੋਟੋ ਪਛਾਣ ਪੱਤਰ ਤਿਆਰ ਰੱਖੋ (ਆਧਾਰ, ਪੈਨ ਜਾਂ ਵੋਟਰ ਆਈਡੀ — cybercrime.gov.in ਅਤੇ ਪੁਲਿਸ ਸਟੇਸ਼ਨ ’ਤੇ ਲੋੜੀਂਦਾ)",
-      ),
-    ],
     [
       "pdfOrCopy",
       t(
@@ -73,14 +57,6 @@ export default function SubmissionGuide({ complaint, files, t }) {
         "ਅਸਲ ਸਬੂਤ ਫਾਈਲਾਂ ਡਾਊਨਲੋਡ ਹੋ ਗਈਆਂ (ਸਕ੍ਰੀਨਸ਼ਾਟ, ਕਾਲ ਲੌਗ, ਬੈਂਕ/ਯੂਪੀਆਈ ਰਸੀਦਾਂ)",
       ),
     ],
-    [
-      "submitted",
-      t(
-        "Submitted on official portal / police station and acknowledgement saved",
-        "आधिकारिक पोर्टल / पुलिस स्टेशन पर जमा किया और पावती सहेजी",
-        "ਅਧਿਕਾਰਤ ਪੋਰਟਲ / ਪੁਲਿਸ ਸਟੇਸ਼ਨ ’ਤੇ ਜਮ੍ਹਾਂ ਕੀਤਾ ਅਤੇ ਰਸੀਦ ਸੰਭਾਲੀ",
-      ),
-    ],
   ];
 
   return (
@@ -94,9 +70,9 @@ export default function SubmissionGuide({ complaint, files, t }) {
       </h2>
       <p className="portal-next-intro">
         {t(
-          "CyberSahay only prepares your draft — submit it yourself using one of the official channels below:",
-          "CyberSahay केवल आपका मसौदा तैयार करता है — इसे नीचे दिए गए आधिकारिक माध्यमों से स्वयं जमा करें:",
-          "CyberSahay ਸਿਰਫ਼ ਤੁਹਾਡਾ ਖਰੜਾ ਤਿਆਰ ਕਰਦਾ ਹੈ — ਇਸ ਨੂੰ ਹੇਠਾਂ ਦਿੱਤੇ ਅਧਿਕਾਰਤ ਮਾਧਿਅਮਾਂ ਰਾਹੀਂ ਖੁਦ ਜਮ੍ਹਾਂ ਕਰੋ:",
+          "You can report directly through the official channels below, even while you prepare your draft.",
+          "मसौदा तैयार करते समय भी नीचे दिए गए आधिकारिक माध्यमों से सीधे रिपोर्ट कर सकते हैं।",
+          "ਖਰੜਾ ਤਿਆਰ ਕਰਦਿਆਂ ਵੀ ਹੇਠਲੇ ਅਧਿਕਾਰਤ ਚੈਨਲਾਂ ਰਾਹੀਂ ਸਿੱਧੀ ਰਿਪੋਰਟ ਕਰ ਸਕਦੇ ਹੋ।",
         )}
       </p>
 
@@ -105,19 +81,19 @@ export default function SubmissionGuide({ complaint, files, t }) {
           <h3>
             <ExternalLink size={16} aria-hidden="true" />
             {t(
-              "1. Online at National Cyber Crime Portal",
-              "1. राष्ट्रीय साइबर अपराध पोर्टल पर ऑनलाइन",
-              "1. ਨੈਸ਼ਨਲ ਸਾਈਬਰ ਕ੍ਰਾਈਮ ਪੋਰਟਲ ’ਤੇ ਆਨਲਾਈਨ",
+              "Online at National Cyber Crime Portal",
+              "राष्ट्रीय साइबर अपराध पोर्टल पर ऑनलाइन",
+              "ਨੈਸ਼ਨਲ ਸਾਈਬਰ ਕ੍ਰਾਈਮ ਪੋਰਟਲ ’ਤੇ ਆਨਲਾਈਨ",
             )}
           </h3>
           <p>
             {t(
-              "Use Copy text to paste details into the form, or upload the downloaded PDF and evidence files.",
-              "फॉर्म में विवरण भरने के लिए टेक्स्ट कॉपी करें का उपयोग करें, या डाउनलोड की गई PDF और साक्ष्य फाइलें अपलोड करें।",
-              "ਫਾਰਮ ਵਿੱਚ ਵੇਰਵੇ ਭਰਨ ਲਈ ਟੈਕਸਟ ਕਾਪੀ ਕਰੋ ਵਰਤੋਂ, ਜਾਂ ਡਾਊਨਲੋਡ ਕੀਤੀ PDF ਅਤੇ ਸਬੂਤ ਫਾਈਲਾਂ ਅੱਪਲੋਡ ਕਰੋ।",
+              "Use Copy text to paste details into the form. Follow the portal prompts for supporting files.",
+              "फॉर्म में विवरण भरने के लिए टेक्स्ट कॉपी करें। सहायक फ़ाइलों के लिए पोर्टल के निर्देश देखें।",
+              "ਫਾਰਮ ਵਿੱਚ ਵੇਰਵੇ ਭਰਨ ਲਈ ਟੈਕਸਟ ਕਾਪੀ ਕਰੋ ਵਰਤੋਂ। ਸਬੂਤ ਫ਼ਾਈਲਾਂ ਲਈ ਪੋਰਟਲ ਦੇ ਨਿਰਦੇਸ਼ ਵੇਖੋ।",
             )}
           </p>
-          <a href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer">
+          <a href={nationalCybercrimePortal} target="_blank" rel="noopener noreferrer">
             {t("Open cybercrime.gov.in", "cybercrime.gov.in खोलें", "cybercrime.gov.in ਖੋਲ੍ਹੋ")}
           </a>
         </div>
@@ -126,9 +102,9 @@ export default function SubmissionGuide({ complaint, files, t }) {
           <h3>
             <PhoneCall size={16} aria-hidden="true" />
             {t(
-              "2. Financial fraud: Call 1930 & your bank",
-              "2. वित्तीय धोखाधड़ी: 1930 और अपने बैंक को कॉल करें",
-              "2. ਵਿੱਤੀ ਧੋਖਾਧੜੀ: 1930 ਅਤੇ ਆਪਣੇ ਬੈਂਕ ਨੂੰ ਕਾਲ ਕਰੋ",
+              "Financial fraud: Call 1930 & your bank",
+              "वित्तीय धोखाधड़ी: 1930 और अपने बैंक को कॉल करें",
+              "ਵਿੱਤੀ ਧੋਖਾਧੜੀ: 1930 ਅਤੇ ਆਪਣੇ ਬੈਂਕ ਨੂੰ ਕਾਲ ਕਰੋ",
             )}
           </h3>
           <p>
@@ -138,7 +114,7 @@ export default function SubmissionGuide({ complaint, files, t }) {
               "ਜੇ ਪੈਸੇ ਗੁਆਚ ਗਏ ਹਨ, ਤਾਂ ਧੋਖਾਧੜੀ ਵਾਲੇ ਲੈਣ-ਦੇਣ ਨੂੰ ਰੋਕਣ ਲਈ ਆਪਣੀ ਟ੍ਰਾਂਜ਼ੈਕਸ਼ਨ ਆਈਡੀ ਨਾਲ ਤੁਰੰਤ ਰਿਪੋਰਟ ਕਰੋ।",
             )}
           </p>
-          <a href="tel:1930">
+          <a href={"tel:" + financialFraudHelpline}>
             {t("Call 1930", "1930 पर कॉल करें", "1930 ’ਤੇ ਕਾਲ ਕਰੋ")}
           </a>
         </div>
@@ -147,9 +123,9 @@ export default function SubmissionGuide({ complaint, files, t }) {
           <h3>
             <Building2 size={16} aria-hidden="true" />
             {t(
-              "3. Local Police Station / Cyber Cell",
-              "3. स्थानीय पुलिस स्टेशन / साइबर सेल",
-              "3. ਸਥਾਨਕ ਪੁਲਿਸ ਸਟੇਸ਼ਨ / ਸਾਈਬਰ ਸੈੱਲ",
+              "Local Police Station / Cyber Cell",
+              "स्थानीय पुलिस स्टेशन / साइबर सेल",
+              "ਸਥਾਨਕ ਪੁਲਿਸ ਸਟੇਸ਼ਨ / ਸਾਈਬਰ ਸੈੱਲ",
             )}
           </h3>
           <p>
@@ -162,7 +138,7 @@ export default function SubmissionGuide({ complaint, files, t }) {
         </div>
       </div>
 
-      <div className="portal-recommended-evidence">
+      {complaint && <div className="portal-recommended-evidence">
         <h3>
           {t(
             "Recommended supporting evidence for this category",
@@ -175,7 +151,7 @@ export default function SubmissionGuide({ complaint, files, t }) {
             <li key={item}>{item}</li>
           ))}
         </ul>
-      </div>
+      </div>}
 
       {files.length > 0 && (
         <div className="portal-evidence-downloads">
@@ -206,7 +182,11 @@ export default function SubmissionGuide({ complaint, files, t }) {
         </div>
       )}
 
-      <div className="portal-filing-checklist">
+      <p>{w("postReport")}</p>
+      <a className="portal-link" href={trackCybercrimeReport} target="_blank" rel="noopener noreferrer">
+        {w("trackOfficialReport")}
+      </a>
+      {complaint && <div className="portal-filing-checklist">
         <h3>
           {t(
             "Documents and steps before you file",
@@ -228,25 +208,41 @@ export default function SubmissionGuide({ complaint, files, t }) {
             </li>
           ))}
         </ul>
-        <label className="portal-field portal-ack-field">
-          {t(
-            "Official Acknowledgement / Complaint Number (saved on this device)",
-            "आधिकारिक पावती / शिकायत संख्या (इस डिवाइस पर सहेजा जाएगा)",
-            "ਅਧਿਕਾਰਤ ਰਸੀਦ / ਸ਼ਿਕਾਇਤ ਨੰਬਰ (ਇਸ ਡਿਵਾਈਸ ’ਤੇ ਸੰਭਾਲਿਆ ਜਾਵੇਗਾ)",
-          )}
-          <input
-            type="text"
-            maxLength={100}
-            value={ackNumber}
-            onChange={(e) => updateAck(e.target.value)}
-            placeholder={t(
-              "e.g. 202611300012345 or Station Diary No.",
-              "जैसे 202611300012345 या स्टेशन डायरी नंबर",
-              "ਜਿਵੇਂ 202611300012345 ਜਾਂ ਸਟੇਸ਼ਨ ਡਾਇਰੀ ਨੰ.",
-            )}
-          />
-        </label>
-      </div>
+        {onReport && <form key={JSON.stringify(report)} onChange={() => setReportSaved(false)} onSubmit={async (e) => {
+          e.preventDefault();
+          const form = new FormData(e.currentTarget);
+          if (await onReport({
+            type: "report",
+            acknowledgement: form.get("acknowledgement"),
+            reported: form.has("reported"),
+          })) {
+            try { localStorage.removeItem(ackStorageKey); } catch {}
+            setReportSaved(true);
+          }
+        }}>
+          <label className="portal-field portal-ack-field">
+            {w("ackByYou")}
+            <input type="text" name="acknowledgement" maxLength={100}
+              defaultValue={report?.acknowledgement ?? legacyAcknowledgement(ackStorageKey)} />
+          </label>
+          <label>
+            <input type="checkbox" name="reported" defaultChecked={report?.reported ?? Boolean(checks.submitted)} />
+            {" "}{w("reportedByYou")}
+          </label>
+          <div className="portal-actions">
+            <button type="submit" className="portal-secondary" disabled={disabled}>{w("save")}</button>
+          </div>
+          {reportSaved && <p role="status">{w("saved")}</p>}
+        </form>}
+      </div>}
     </section>
   );
+}
+
+function legacyAcknowledgement(key) {
+  try {
+    return localStorage.getItem(key) || "";
+  } catch {
+    return "";
+  }
 }

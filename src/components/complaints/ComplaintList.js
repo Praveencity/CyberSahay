@@ -200,7 +200,7 @@ export default function ComplaintList({ overview = false, filter }) {
                         <h3>{label(complaint.category, lang)}</h3>
                         <dl>
                           <div><dt>{w("ref")}</dt><dd>{reference}</dd></div>
-                          <div><dt>{w("created")}</dt><dd>{new Date(complaint.createdAt).toLocaleDateString(lang + "-IN")}</dd></div>
+                          <div><dt>{w("created")}</dt><dd>{new Date(complaint.createdAt).toLocaleDateString(lang === "hi-Latn" ? "en-IN" : lang + "-IN")}</dd></div>
                         </dl>
                       </div>
                       <span className="portal-pill" data-status={complaint.status}>{w(complaint.status)}</span>

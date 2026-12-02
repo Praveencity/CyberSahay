@@ -1,6 +1,12 @@
 // The complaint field IDs connect these labels and interview questions to the workflow.
 const pa = {
   labels: {
+    startDate: "ਘਟਨਾ ਸ਼ੁਰੂ ਹੋਣ ਦੀ ਮਿਤੀ",
+    discoveryDate: "ਘਟਨਾ ਦਾ ਪਤਾ ਲੱਗਣ ਦੀ ਮਿਤੀ",
+    reportDate: "ਅਧਿਕਾਰਤ ਰਿਪੋਰਟ ਦੀ ਮਿਤੀ",
+    profile: "ਜਾਅਲੀ ਪ੍ਰੋਫਾਈਲ ਜਾਂ ਯੂਜ਼ਰਨੇਮ",
+    authority: "ਪ੍ਰਾਪਤਕਰਤਾ ਜਾਂ ਸਬੰਧਤ ਅਧਿਕਾਰੀ",
+    source: "ਘਟਨਾ ਦਾ ਪਤਾ ਕਿਵੇਂ ਲੱਗਾ",
     payment: "ਯੂਪੀਆਈ / ਆਨਲਾਈਨ ਭੁਗਤਾਨ ਧੋਖਾਧੜੀ",
     phishing: "ਫਿਸ਼ਿੰਗ",
     identity: "ਪਛਾਣ ਦੀ ਚੋਰੀ",
@@ -29,7 +35,7 @@ const pa = {
     disclosed: "ਸਾਂਝੀ ਕੀਤੀ ਜਾਣਕਾਰੀ ਦੀ ਕਿਸਮ",
     loss: "ਵਿੱਤੀ ਅਸਰ",
     misuse: "ਪਛਾਣ ਦੀ ਦੁਰਵਰਤੋਂ",
-    source: "ਦੁਰਵਰਤੋਂ ਬਾਰੇ ਕਿਵੇਂ ਪਤਾ ਲੱਗਾ",
+
     impact: "ਘਟਨਾ ਦਾ ਅਸਰ",
     account: "ਪ੍ਰਭਾਵਿਤ ਖਾਤੇ ਦੀ ਪਛਾਣ",
     recovery: "ਖਾਤਾ ਵਾਪਸ ਲੈਣ ਦੇ ਯਤਨ",
@@ -63,6 +69,11 @@ const pa = {
     missing: "ਜਾਣਕਾਰੀ ਨਹੀਂ ਦਿੱਤੀ ਗਈ",
   },
   questions: {
+    startDate: "ਘਟਨਾ ਸ਼ੁਰੂ ਹੋਣ ਦੀ ਮਿਤੀ?",
+    discoveryDate: "ਘਟਨਾ ਦਾ ਪਤਾ ਲੱਗਣ ਦੀ ਮਿਤੀ?",
+    reportDate: "ਅਧਿਕਾਰਤ ਰਿਪੋਰਟ ਦੀ ਮਿਤੀ?",
+    profile: "ਕੀ ਤੁਹਾਨੂੰ ਜਾਅਲੀ ਪ੍ਰੋਫਾਈਲ ਦਾ ਯੂਜ਼ਰਨੇਮ ਜਾਂ ਲਿੰਕ ਪਤਾ ਹੈ?",
+    authority: "ਪ੍ਰਾਪਤਕਰਤਾ ਜਾਂ ਸਬੰਧਤ ਅਧਿਕਾਰੀ?",
     description: "ਕੀ ਹੋਇਆ? ਆਪਣੇ ਸ਼ਬਦਾਂ ਵਿੱਚ ਦੱਸੋ।",
     date: "ਘਟਨਾ ਕਿਸ ਮਿਤੀ ਨੂੰ ਹੋਈ? ਅੰਦਾਜ਼ਨ ਮਿਤੀ ਵੀ ਚੱਲੇਗੀ।",
     time: "ਇਹ ਲਗਭਗ ਕਿਸ ਸਮੇਂ ਹੋਇਆ?",

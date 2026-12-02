@@ -1,3 +1,4 @@
+import { confirmedComplaint, describesPayment, documentLanguageFor } from "./assistance.js";
 import { getCategoryConfig } from "../../config/categories.js";
 import { documentText } from "../../locales/complaint.js";
 import {
@@ -15,6 +16,7 @@ function pickText(map, lang) {
 }
 import {
   categories,
+  dateFields,
   fieldsForComplaint,
   getRelatedCategories,
   label,
@@ -53,6 +55,7 @@ function buildSubject(category, relatedCategories, lang, amountText) {
 function buildCombinedRequest(category, relatedCategories, hasFinancialLoss, lang) {
   const allCats = [category, ...relatedCategories];
   const primaryCfg = getCategoryConfig(category);
+  if (!hasFinancialLoss && primaryCfg.hasFinancialAspect) return pickText(documentText.investigate, lang);
 
   // If primary category is non-financial and no financial loss was reported, keep its non-financial request.
   if (!hasFinancialLoss && !primaryCfg.hasFinancialAspect) {
@@ -88,15 +91,15 @@ function formatFieldValue(fieldId, answers, lang, referenceTimestamp) {
     return { text: label(NOT_APPLICABLE, lang), missing: true };
   }
   if (sensitive(raw)) {
-    return { text: "[Sensitive credential redacted]", missing: true };
+    return { text: "", missing: true };
   }
-  if (fieldId === "date" || fieldId === "transactionDate" || fieldId === "orderDate") {
-    return { text: normalizeDate(raw, referenceTimestamp, lang), missing: false };
+  if (dateFields.includes(fieldId)) {
+    return { text: normalizeDate(raw, answers._assistance?.dateAnchors?.[fieldId] || referenceTimestamp, lang, answers._assistance?.pastDates?.includes(fieldId)), missing: false };
   }
   if (fieldId === "time") {
     return { text: normalizeTime(raw), missing: false };
   }
-  if (fieldId === "amount" || fieldId === "fee") {
+  if (fieldId === "amount" || fieldId === "fee" || fieldId === "loss") {
     return { text: normalizeAmount(raw), missing: false };
   }
   return { text: String(raw).trim(), missing: false };
@@ -104,7 +107,7 @@ function formatFieldValue(fieldId, answers, lang, referenceTimestamp) {
 
 function buildDetailRows(category, relatedCategories, answers, hasFinancialLoss, lang, referenceTimestamp) {
   const allFields = fieldsForComplaint(category, relatedCategories);
-  const excluded = new Set(["description", "name", "contact", "suspect", "evidence"]);
+  const excluded = new Set(["description", "name", "contact", "suspect", "evidence", "authority"]);
   const importantSet = new Set(getCategoryConfig(category).importantFields || []);
   for (const rel of relatedCategories) {
     for (const f of getCategoryConfig(rel).importantFields || []) {
@@ -119,13 +122,15 @@ function buildDetailRows(category, relatedCategories, answers, hasFinancialLoss,
     if (fieldId === "loss" && !hasFinancialLoss && !answers.loss) continue;
 
     const raw = answers[fieldId];
-    if (raw === NOT_APPLICABLE) continue;
-
-    const isBlankOrSkipped = !raw || !String(raw).trim() || raw === SKIPPED;
-    // Show "Not known" / "Not provided" only for important fields; omit empty optional fields.
-    if (isBlankOrSkipped && !importantSet.has(fieldId)) continue;
-
-    const formatted = formatFieldValue(fieldId, answers, lang, referenceTimestamp);
+    if (raw === NOT_APPLICABLE || (raw && sensitive(raw))) continue;
+    if (fieldId === "impact" && allFields.includes("activity") &&
+      repeatsActivity(raw, answers.activity)) continue;
+    const disputed = answers._assistance?.pending?.includes(fieldId) || answers._assistance?.conflicts?.[fieldId];
+    const unknownMatters = importantSet.has(fieldId) || fieldId === "startDate";
+    if ((!raw || raw === SKIPPED || raw === UNKNOWN) && !(unknownMatters && (raw === UNKNOWN || disputed))) continue;
+    const formatted = disputed
+      ? { text: pickText(documentText.toConfirm, lang), missing: true }
+      : formatFieldValue(fieldId, answers, lang, referenceTimestamp);
     rows.push({
       id: fieldId,
       label: label(fieldId, lang),
@@ -136,18 +141,45 @@ function buildDetailRows(category, relatedCategories, answers, hasFinancialLoss,
   return rows;
 }
 
+function repeatsActivity(impact, activity) {
+  if (typeof impact !== "string" || typeof activity !== "string") return false;
+  const key = (value) => value.toLowerCase().replace(/^\s*(?:they are |they were |they |the account is )/u, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const describedActivity = key(activity);
+  return describedActivity.length >= 12 && key(impact) === describedActivity;
+}
+
 function safeCleanText(value) {
   if (!value || !String(value).trim()) return "";
   if (specialValues.includes(value) || sensitive(value)) return "";
   return String(value).trim();
 }
 
+function formalEvidence(text) {
+  if (!text) return "";
+  if (/^(?:no|none|nothing|nahi|नहीं|ਨਹੀਂ)[.!]?$/iu.test(text) ||
+    /^(?:no,?\s+i (?:do not|don['’]t) have|i (?:do not|don['’]t) have|mere paas .* nahi|मेरे पास .* नहीं|ਮੇਰੇ ਕੋਲ .* ਨਹੀਂ)/iu.test(text)) {
+    return "";
+  }
+  const stripped = text
+    .replace(/^(?:(?:yes|haan|ji haan|हाँ|जी हाँ|ਹਾਂ|ਜੀ ਹਾਂ)[, ]+)?(?:i (?:also )?have(?: got)?|we have|mere paas|मेरे पास|ਮੇਰੇ ਕੋਲ)\s+/iu, "")
+    .replace(/^(?:yes|haan|ji haan|हाँ|जी हाँ|ਹਾਂ|ਜੀ ਹਾਂ)[, ]+/iu, "")
+    .replace(/\s+(?:hai|hain|है|हैं|ਹੈ|ਹਨ)[.!]?$/iu, "")
+    .trim()
+    .replace(/\.$/, "");
+  if (/^(?:yes|haan|ji haan|हाँ|जी हाँ|ਹਾਂ|ਜੀ ਹਾਂ)[.!]?$/iu.test(stripped)) return "";
+  return stripped;
+}
+
 // Build the shared normalized complaint structure used by both the website Preview and PDF generator.
 export function buildComplaintDocument(complaint, files = []) {
-  const lang = complaint.language || "en";
-  const answers = complaint.answers || {};
+  const lang = documentLanguageFor(complaint);
+  const { answers = {} } = confirmedComplaint(complaint);
   const category = categories.includes(complaint.category) ? complaint.category : "other";
-  const relatedCategories = getRelatedCategories(answers, category);
+  const relatedCategories = getRelatedCategories(answers, category).filter((id) =>
+    id !== "payment" || answers._assistance?.categoryConfirmed || answers._assistance?.paymentSupported === true ||
+      (answers._assistance?.paymentSupported !== false && describesPayment(answers.description)),
+  );
   const config = getCategoryConfig(category);
   const referenceTimestamp = answers._reportedAt || complaint.createdAt;
 
@@ -156,13 +188,17 @@ export function buildComplaintDocument(complaint, files = []) {
     { dateStyle: "long", timeZone: "Asia/Kolkata" },
   ).format(new Date());
 
-  const rawAmount = answers.amount || answers.fee || answers.loss || "";
-  const formattedAmount = safeCleanText(rawAmount) ? normalizeAmount(rawAmount) : "";
-  const hasFinancialLoss = Boolean(
-    formattedAmount && !/^(?:none|no|nil|zero|0)$/i.test(String(rawAmount).trim()),
-  );
+  const relevantFields = fieldsForComplaint(category, relatedCategories);
+  const rawAmount = ["amount", "fee", "loss"].filter((id) => relevantFields.includes(id))
+    .map((id) => safeCleanText(answers[id])).find((value) => value) || "";
+  const amount = normalizeAmount(rawAmount);
+  const hasFinancialLoss = /^₹[\d,]+(?:\.\d{1,2})?$/.test(amount) && Number(amount.replace(/[^\d.]/g, "")) > 0 &&
+    (category === "payment" || relatedCategories.includes("payment") || describesPayment(answers.description) ||
+      Boolean(answers.loss && relevantFields.includes("loss")));
+  const formattedAmount = hasFinancialLoss ? amount : "";
 
   const storedNarrative =
+    (answers._narrativeLanguage || complaint.language || "en") === lang &&
     typeof answers._narrative === "string" &&
     answers._narrative.trim() &&
     !sensitive(answers._narrative)
@@ -181,13 +217,13 @@ export function buildComplaintDocument(complaint, files = []) {
     reference: complaint.id.slice(-8).toUpperCase(),
     preparedDateLabel: pickText(documentText.preparedDateLabel, lang),
     preparedDate,
-    recipient: pickText(documentText.recipient, lang),
+    recipient: safeCleanText(answers.authority) ? pickText(documentText.to, lang) + "\n" + safeCleanText(answers.authority) : pickText(documentText.recipient, lang),
     subjectLabel: label("subject", lang),
     subject: buildSubject(category, relatedCategories, lang, formattedAmount),
     salutation: label("greeting", lang),
     intro: pickText(config.intro, lang),
     narrativeHeading: pickText(documentText.narrativeHeading, lang),
-    narrative: storedNarrative || buildTemplateNarrative(complaint),
+    narrative: storedNarrative || buildTemplateNarrative({ ...complaint, language: lang, answers: { ...answers, _relatedCategories: relatedCategories } }),
     detailsHeading: pickText(documentText.detailsHeading, lang),
     detailRows: buildDetailRows(
       category,
@@ -207,7 +243,7 @@ export function buildComplaintDocument(complaint, files = []) {
       note: file.note && !sensitive(file.note) ? file.note : "",
     })),
     possessedEvidenceLabel: pickText(documentText.possessedEvidenceLabel, lang),
-    possessedEvidence: safeCleanText(answers.evidence),
+    possessedEvidence: formalEvidence(safeCleanText(answers.evidence)),
     recommendedEvidence: config.evidenceTypes[lang] || config.evidenceTypes.en,
     request: buildCombinedRequest(category, relatedCategories, hasFinancialLoss, lang),
     complainantHeading: pickText(documentText.complainantHeading, lang),

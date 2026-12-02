@@ -38,50 +38,72 @@ function subtractDays(baseDate, days) {
   return shifted;
 }
 
-// Normalize relative dates ("today", "yesterday", "2 days ago", "last Monday") using the saved draft timestamp.
-export function normalizeDate(rawValue, referenceTimestamp, lang = "en") {
-  if (typeof rawValue !== "string") {
-    return "";
-  }
+const dayNumbers = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  ek: 1, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, saat: 7, aath: 8, nau: 9, das: 10,
+  "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पाँच": 5, "पांच": 5, "छह": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10,
+  "ਇੱਕ": 1, "ਦੋ": 2, "ਤਿੰਨ": 3, "ਚਾਰ": 4, "ਪੰਜ": 5, "ਛੇ": 6, "ਸੱਤ": 7, "ਅੱਠ": 8, "ਨੌਂ": 9, "ਦਸ": 10,
+};
+const weekdays = [
+  "sunday|ravivaar|ravivar|itvaar|etwaar|रविवार|ਐਤਵਾਰ",
+  "monday|somvaar|somvar|somwar|सोमवार|ਸੋਮਵਾਰ",
+  "tuesday|mangalvaar|mangalvar|mangalwar|मंगलवार|ਮੰਗਲਵਾਰ",
+  "wednesday|budhvaar|budhvar|budhwar|बुधवार|ਬੁੱਧਵਾਰ",
+  "thursday|guruvaar|guruwar|veervaar|virvar|वीरवार|गुरुवार|ਵੀਰਵਾਰ",
+  "friday|shukravaar|shukravar|shukrawar|शुक्रवार|ਸ਼ੁੱਕਰਵਾਰ",
+  "saturday|shanivaar|shanivar|shaniwar|शनिवार|ਸ਼ਨੀਵਾਰ",
+];
+
+const timeOfDaySuffix = "(?:morning|afternoon|evening|night|subah|dopahar|shaam|raat|सुबह|दोपहर|शाम|रात|ਸਵੇਰੇ|ਦੁਪਹਿਰ|ਸ਼ਾਮ|ਰਾਤ)";
+
+export function ambiguousDate(value) {
+  return new RegExp(`^(?:kal|parso|कल|परसों|ਕੱਲ੍ਹ|ਪਰਸੋਂ)(?:\\s+${timeOfDaySuffix})?$`, "iu").test(value);
+}
+
+export function datePortion(value) {
+  return value
+    .replace(/\s+(?:at|around|about|approx\.?|approximately|lagbhag)\s+[\p{Nd}]{1,2}(?::[\p{Nd}]{2})?\s*(?:am|pm)\.?$/iu, "")
+    .trim();
+}
+
+// Resolve relative dates against the source message in India. A week remains a date range.
+export function normalizeDate(rawValue, referenceTimestamp, lang = "en", past = false) {
+  if (typeof rawValue !== "string") return "";
   const value = rawValue.trim();
-  if (!value || specialValues.includes(value)) {
-    return value;
+  if (!value || specialValues.includes(value)) return value;
+  const dateOnly = datePortion(value);
+  const iso = dateOnly.match(/^\d{4}-\d{2}-\d{2}$/);
+  if (iso) {
+    const parsed = new Date(dateOnly + "T00:00:00Z");
+    return !Number.isNaN(+parsed) && parsed.toISOString().slice(0, 10) === dateOnly
+      ? formatAbsoluteDate(parsed, lang) : value;
   }
-
+  if (!referenceTimestamp || Number.isNaN(+new Date(referenceTimestamp))) return value;
   const base = getIstCalendarParts(referenceTimestamp);
-  const lower = value.toLowerCase();
+  const lower = dateOnly.toLowerCase().replace(/[०-९੦-੯]/g, (digit) =>
+    String(digit.charCodeAt(0) - (digit >= "੦" ? 2662 : 2406)));
+  const format = (days) => formatAbsoluteDate(subtractDays(base, days), lang);
 
-  if (/^(today|aaj|आज|ਅੱਜ)$/i.test(lower)) {
-    return formatAbsoluteDate(base, lang);
+  if (new RegExp(`^(?:today(?:\\s+${timeOfDaySuffix})?|this (?:morning|afternoon|evening)|tonight|aaj(?:\\s+${timeOfDaySuffix})?|आज(?:\\s+${timeOfDaySuffix})?|ਅੱਜ(?:\\s+${timeOfDaySuffix})?)$`, "iu").test(lower)) {
+    return format(0);
   }
-  if (/^(yesterday|kal|कल|ਕੱਲ੍ਹ)$/i.test(lower)) {
-    return formatAbsoluteDate(subtractDays(base, 1), lang);
+  if (new RegExp(`^(?:yesterday(?:\\s+${timeOfDaySuffix})?|last night)$`, "iu").test(lower) || (past && ambiguousDate(lower) && !/^(?:parso|परसों|ਪਰਸੋਂ)/u.test(lower))) {
+    return format(1);
   }
-  if (/^(day before yesterday|parso|परसों|ਪਰਸੋਂ)$/i.test(lower)) {
-    return formatAbsoluteDate(subtractDays(base, 2), lang);
+  if (/^(?:the\s+)?day before yesterday$/i.test(lower) || (past && new RegExp(`^(?:parso|परसों|ਪਰਸੋਂ)(?:\\s+${timeOfDaySuffix})?$`, "iu").test(lower))) {
+    return format(2);
   }
-
-  const daysAgoMatch = lower.match(/^(\d+)\s+days?\s+ago$/);
-  if (daysAgoMatch) {
-    const days = Number(daysAgoMatch[1]);
-    if (days >= 1 && days <= 365) {
-      return formatAbsoluteDate(subtractDays(base, days), lang);
-    }
+  if (/^(?:last week|pichhle hafte|pichle hafte|पिछले हफ्ते|पिछले हफ़्ते|ਪਿਛਲੇ ਹਫ਼ਤੇ|ਪਿਛਲੇ ਹਫਤੇ)$/iu.test(lower)) {
+    const sinceMonday = (base.getUTCDay() + 6) % 7;
+    return format(sinceMonday + 7) + " – " + format(sinceMonday + 1);
   }
 
-  const weekdayMatch = lower.match(
-    /^(?:last\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)$/,
-  );
-  if (weekdayMatch) {
-    const names = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-    const targetDay = names.indexOf(weekdayMatch[1]);
-    let diff = base.getUTCDay() - targetDay;
-    if (diff <= 0) {
-      diff += 7;
-    }
-    return formatAbsoluteDate(subtractDays(base, diff), lang);
-  }
-
+  const ago = lower.match(/^([\p{L}\p{M}\d]+)\s+(?:days? (?:ago|back)|din (?:pehle|pahle|pahile)|दिन पहले|ਦਿਨ ਪਹਿਲਾਂ)$/u);
+  const days = ago && (Number(ago[1]) || (Object.hasOwn(dayNumbers, ago[1]) && dayNumbers[ago[1]]));
+  if (days >= 1 && days <= 365) return format(days);
+  const day = lower.replace(/^(?:last|pichhle|pichle|पिछले|ਪਿਛਲੇ)\s+/u, "");
+  const index = weekdays.findIndex((names) => names.split("|").includes(day));
+  if (index >= 0) return format((base.getUTCDay() - index + 7) % 7 || 7);
   return value;
 }
 
@@ -95,8 +117,13 @@ export function normalizeTime(rawValue) {
     return value;
   }
 
-  const approx = /\b(approx|approximately|around|about|near|roughly)\b/i.test(value);
-  const clean = value.replace(/\b(approx\.?|approximately|around|about)\b/gi, "").trim();
+  const normalizedDigits = value.replace(/[०-९੦-੯]/g, (digit) =>
+    String(digit.charCodeAt(0) - (digit >= "੦" ? 2662 : 2406)));
+  const approx = /\b(approx|approximately|around|about|near|roughly|lagbhag)\b|लगभग|ਲਗਭਗ/iu.test(normalizedDigits);
+  const clean = normalizedDigits
+    .replace(/\b(approx\.?|approximately|around|about|near|roughly|lagbhag)\b|लगभग|ਲਗਭਗ/giu, "")
+    .replace(/\.$/, "")
+    .trim();
 
   const amPmMatch = clean.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i);
   if (amPmMatch) {
@@ -136,7 +163,9 @@ export function normalizeAmount(rawValue) {
     return value;
   }
 
-  const match = value.match(/^(?:₹|inr|rs\.?)?\s*([\d,]+(?:\.\d{1,2})?)$/i);
+    const digits = value.replace(/[०-९੦-੯]/g, (digit) =>
+    String(digit.charCodeAt(0) - (digit >= "੦" ? 2662 : 2406)));
+  const match = digits.match(/^(?:₹|inr|rs\.?|रु\.?)?\s*([\d,]+(?:\.\d{1,2})?)(?:\s+(?:rupees?|rupaye|रुपये|ਰੁਪਏ))?$/iu);
   if (!match) {
     return value;
   }

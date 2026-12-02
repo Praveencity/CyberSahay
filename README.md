@@ -1,6 +1,6 @@
-# Cybercrime Complaint / FIR Assistance Portal
+# CyberSahay
 
-An independent drafting workspace for cybercrime victims in India. Users can describe an incident, answer questions, resume a private conversation, correct details and download a complaint in English, Hindi, Hinglish or Punjabi. Users submit reviewed documents themselves through official channels.
+CyberSahay helps people in India understand suspicious incidents, protect their accounts, preserve evidence, and prepare complaints. The private workspace supports English, Hindi, Hinglish, and Punjabi. Users file through official channels themselves.
 
 ## Features
 
@@ -8,7 +8,7 @@ An independent drafting workspace for cybercrime victims in India. Users can des
 - Add image or short video evidence and notes to a complaint.
 - Browse 17 cyber-safety guides in English, Hindi, Hinglish, Punjabi, Bengali and Tamil.
 - Manage private complaints with an account. Editors can publish language-specific guide notes, and admins can manage Member and Editor roles. Complaint access is restricted to the owner.
-- Get AI-assisted question wording when an AI provider is configured; otherwise, the built-in questions remain available.
+- Get context-aware advice and follow-up questions when an AI provider is configured. Manual entry, evidence tools, reporting guidance, and PDF drafts are available during an outage.
 
 ## Run locally
 
@@ -40,7 +40,7 @@ Visit http://localhost:3000. An existing Chromium executable can be selected wit
 | `DATABASE_URL` | Yes | PostgreSQL connection URL. |
 | `AUTH_SECRET` | Yes | Secret used to seal sessions; generate a unique value with `openssl rand -base64 48`. |
 | `APP_ORIGIN` | Recommended in production | Public origin used for request-origin checks, without a trailing slash. |
-| `AI_API_KEY` and `AI_MODEL` | No | Set both to enable AI-assisted question wording. If omitted, built-in questions are used. |
+| `AI_API_KEY` and `AI_MODEL` | No | Set both to enable context-aware AI assistance. |
 | `AI_BASE_URL` | No | OpenAI-compatible API base URL; defaults to `https://api.openai.com/v1`. |
 | `CHROMIUM_PATH` | No | Path to a system Chromium executable when not using Playwright's installed browser. |
 | `CHROMIUM_SANDBOX` | No | Set to `true` to enable Chromium's OS sandbox on compatible hosts. |
@@ -49,10 +49,10 @@ Visit http://localhost:3000. An existing Chromium executable can be selected wit
 
 - Next.js App Router and Tailwind render the public resources and private workspace. The account and complaint route handlers perform authorization for every record access.
 - Prisma stores accounts and complaints in PostgreSQL. Each complaint owns its conversation transcript and structured answers in JSONB. Updates check a version number to prevent lost edits. Account deletion cascades to drafts and conversations.
-- Passwords use salted scrypt. Iron Session seals the HTTP-only cookie. Password changes rotate the user's session version. Mutations check request origin. Shared rate limits run in PostgreSQL.
-- The workflow in src/lib/workflow.js uses category-specific fields and localized question dictionaries. Unknown, omitted and inapplicable answers are distinguished from known facts. The user can correct a category or edit any field. Completion and document status refer only to progress inside this application.
-- Set AI_BASE_URL, AI_MODEL and AI_API_KEY on the server to enable AI suggestions in the assistant and reports started from evidence. The provider receives recognized incident keywords, language, category options and predefined question fields. Narratives, freeform answers and attachments stay private. Each turn records whether the provider wrote its question or a built-in question was used. Report facts come from the user's answers.
-- src/lib/pdf.js renders escaped user text into an A4 PDF with Chromium and bundled Noto fonts. Font license information is in public/fonts. PDFs are generated on demand. The Evidence section stores image and short video uploads in PostgreSQL with owner-only downloads. PDFs list the filenames and notes. The original media is downloaded separately. Deleting the complaint or account removes its media from the active database.
+- Passwords use salted scrypt. A signed HTTP-only cookie identifies a session. Password changes invalidate older sessions. Complaint mutations check request origin and ownership.
+- The assistant validates one structured AI response per turn. The workspace shows suggested categories, stated facts, conflicts, urgent actions, evidence availability, a timeline, and draft readiness. User edits resolve conflicts and update the same private record.
+- For a configured provider, the server sends recent chat, relevant incident details, and evidence statuses. It filters recognizable credentials, masks common contact details, and omits attachment names and contents. See the privacy page before entering personal details in chat.
+- The complaint preview, text copy, and Chromium PDF share the same document formatter. Evidence attachments are held by the complaint and can be downloaded separately by the owner.
 - The public privacy page explains stored account and complaint information. Users may remove individual complaints, their entire history, or their account. Deleted data in operator-managed backups follows the operator's retention policy.
 
 ## Verification
@@ -65,6 +65,10 @@ For the integration checks, run a configured local instance on a disposable data
 
     TEST_ORIGIN=http://localhost:3000 node tests/api.mjs
     TEST_BASE_URL=http://localhost:3000 node tests/browser.mjs
+    TEST_ORIGIN=http://localhost:3000 node --env-file=.env tests/workspace.mjs
+    TEST_BASE_URL=http://localhost:3000 node --env-file=.env tests/assistant-ui.mjs
+
+Run the workspace browser check with the application’s AI key unset to exercise the fallback. The assistant UI check uses synthetic responses, measures scrolling at six widths, and writes screenshots to `/tmp/cybersahay-assistant-ui`.
 
 The conflict recovery browser regression uses synthetic API responses and does not write to the database. With the development server running and the same local AUTH_SECRET loaded:
 

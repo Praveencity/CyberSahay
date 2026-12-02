@@ -23,3 +23,17 @@ export function clipboardImage(data) {
   if (file.size > maxEvidenceBytes) return { error: "Each file must be 10 MB or smaller." };
   return { file };
 }
+
+// Keep only the file name (no folder path) and limit its length.
+export function evidenceFilename(original) {
+  const base = original.split(/[\\/]/).pop() || "";
+  const cleaned = [...base]
+    .filter((ch) => {
+      const code = ch.charCodeAt(0);
+      return code >= 32 && code !== 127;
+    })
+    .join("")
+    .trim()
+    .slice(0, 180);
+  return cleaned || "evidence";
+}

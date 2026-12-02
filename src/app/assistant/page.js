@@ -1,6 +1,8 @@
 import ComplaintAssistant from "../../components/complaints/ComplaintAssistant";
 import { starters } from "@/config/starters";
 
+export const viewport = { interactiveWidget: "resizes-content" };
+
 export default async function AssistantPage({ searchParams }) {
   const { id, starter } = await searchParams;
   const initialId = typeof id === "string" && id ? id : null;

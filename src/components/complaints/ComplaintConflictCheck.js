@@ -12,7 +12,12 @@ export default function ComplaintConflictCheck({
   busy,
   t,
 }) {
-  const conflicts = detectConflicts(complaint);
+  const state = complaint.answers?._assistance;
+  const savedConflicts = Object.entries(state?.conflicts || {}).map(([field, alternative]) => ({
+    id: "saved-" + field,
+    message: label(field, complaint.language) + " · " + [complaint.answers[field], alternative].filter(Boolean).join(" / "),
+  }));
+  const conflicts = state?.stage ? savedConflicts : [...savedConflicts, ...detectConflicts(complaint)];
   if (conflicts.length === 0) {
     return null;
   }

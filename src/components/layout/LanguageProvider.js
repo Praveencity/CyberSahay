@@ -49,14 +49,14 @@ export function LanguageProvider({ children }) {
     saveLanguage(value);
   }
 
-  function translate(en, hi, pa) {
-    if (lang === "hi") {
+  function translate(en, hi, pa, language = lang) {
+    if (language === "hi") {
       return hi;
     }
-    if (lang === "pa") {
+    if (language === "pa") {
       return pa;
     }
-    if (lang === "hi-Latn") {
+    if (language === "hi-Latn") {
       return hinglishUi[en] || en;
     }
     return en;

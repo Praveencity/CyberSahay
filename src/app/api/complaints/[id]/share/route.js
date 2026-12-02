@@ -1,3 +1,4 @@
+import { invalidComplaintOrigin } from "@/lib/complaints/origin";
 import { db } from "@/lib/db";
 import { current } from "@/lib/auth";
 import { getComplaint } from "@/lib/complaints/operations";
@@ -30,6 +31,8 @@ export async function GET(_request, context) {
 }
 
 export async function POST(request, context) {
+  const originError = invalidComplaintOrigin(request);
+  if (originError) return originError;
   const user = await current();
   if (!user) {
     return Response.json(
@@ -71,7 +74,9 @@ export async function POST(request, context) {
   return Response.json({ post });
 }
 
-export async function DELETE(_request, context) {
+export async function DELETE(request, context) {
+  const originError = invalidComplaintOrigin(request);
+  if (originError) return originError;
   const user = await current();
   if (!user) {
     return Response.json(

@@ -1,205 +1,167 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ClipboardList, ShieldCheck } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUpRight, CircleHelp, Paperclip, ShieldCheck } from "lucide-react";
+import { financialFraudHelpline, nationalCybercrimePortal, trackCybercrimeReport } from "@/config/reporting";
 import { starters } from "@/config/starters";
 import { label, NOT_APPLICABLE, SKIPPED, UNKNOWN } from "@/lib/complaints/workflow";
 import { Notice } from "../ui/PortalUI";
 
 const special = [UNKNOWN, SKIPPED, NOT_APPLICABLE];
+const approvedLinks = new Map([
+  [nationalCybercrimePortal, nationalCybercrimePortal],
+  ["https://www.cybercrime.gov.in", nationalCybercrimePortal],
+  ["cybercrime.gov.in", nationalCybercrimePortal],
+  ["www.cybercrime.gov.in", nationalCybercrimePortal],
+  [trackCybercrimeReport, trackCybercrimeReport],
+  ["tel:" + financialFraudHelpline, "tel:" + financialFraudHelpline],
+]);
 
-// Visual word-by-word reveal for the newest assistant reply.
-function IncomingReply({ text }) {
-  const words = text.split(/(?<=\s)(?=\S)/u);
-  const interval = Math.min(34, 640 / words.length);
-  return words.map((word, index) => (
-    <span
-      className="reply-word"
-      key={index}
-      style={{ "--word-delay": index * interval + "ms" }}
-    >
-      {word}
-    </span>
-  ));
+// React renders the model's text as text nodes. Only exact, configured destinations become links.
+function inlineText(text) {
+  const tokens = /\[([^\]\n]+)\]\(([^\s)]+)\)|\*\*([^*\n]+)\*\*|(?:https?:\/\/[^\s<>]+|\b(?:www\.)?cybercrime\.gov\.in\b|tel:1930\b)/gi;
+  const parts = [];
+  let previous = 0;
+  for (const match of text.matchAll(tokens)) {
+    parts.push(text.slice(previous, match.index));
+    const [raw, caption, target, bold] = match;
+    const candidate = (target || raw).replace(/[.,;!?]+$/, "");
+    const href = approvedLinks.get(candidate);
+    if (href) {
+      parts.push(<a href={href} key={match.index}>{caption || candidate}</a>);
+      if (!target) parts.push(raw.slice(candidate.length));
+    } else if (bold) {
+      parts.push(<strong key={match.index}>{bold}</strong>);
+    } else {
+      parts.push(raw);
+    }
+    previous = match.index + raw.length;
+  }
+  parts.push(text.slice(previous));
+  return parts;
 }
 
-// Displays safety notices, scrollable chat transcript, pending reply status, and starter prompts.
-export default function ChatMessages({
-  category,
-  loadingDraft,
-  loadError,
-  onRetryLoad,
-  starting,
-  messages,
-  newReplyIndex,
-  awaitingReply,
-  questionInChat,
-  lastReply,
-  language,
-  text,
-  canChooseStarter,
-  locked,
-  onSelectStarter,
-  w,
-}) {
-  const transcriptRef = useRef(null);
-  const atLatestRef = useRef(true);
-  const [readingHistory, setReadingHistory] = useState(false);
-
-  const messageCount = messages?.length ?? 0;
-  const hasMessages = messageCount > 0;
-
-  useEffect(() => {
-    const log = transcriptRef.current;
-    if (messageCount && atLatestRef.current && log) {
-      log.scrollTop = log.scrollHeight;
+function ReplyText({ text }) {
+  const blocks = [];
+  for (const line of text.split(/\r?\n/)) {
+    const heading = line.match(/^#{1,6}\s+(.+)$/);
+    const item = line.match(/^\s*([-*•]|\d+[.)])\s+(.+)$/);
+    if (heading) {
+      blocks.push({ kind: "heading", lines: [heading[1]] });
+    } else if (line.trim()) {
+      const kind = item ? (/^\d/.test(item[1]) ? "ol" : "ul") : "p";
+      const previous = blocks.at(-1);
+      if (previous?.kind === kind && !previous.closed) previous.lines.push(item ? item[2] : line);
+      else blocks.push({ kind, lines: [item ? item[2] : line] });
+    } else if (blocks.length) {
+      blocks.at(-1).closed = true;
     }
-  }, [messageCount, awaitingReply]);
-
-  useEffect(() => {
-    const log = transcriptRef.current;
-    const inner = log?.firstElementChild;
-    if (!hasMessages || !log || !inner || typeof ResizeObserver === "undefined") {
-      return;
-    }
-
-    // Keep the transcript pinned to the bottom while a new reply animates in.
-    const observer = new ResizeObserver(() => {
-      if (atLatestRef.current) {
-        log.scrollTop = log.scrollHeight;
-        setReadingHistory(false);
-      }
-    });
-    observer.observe(inner);
-    return () => observer.disconnect();
-  }, [hasMessages]);
-
-  function trackTranscriptScroll({ currentTarget: log }) {
-    const nearBottom = log.scrollHeight - log.clientHeight - log.scrollTop <= 32;
-    atLatestRef.current = nearBottom;
-    setReadingHistory(!nearBottom);
   }
 
+  return blocks.map(({ kind, lines }, index) => {
+    if (kind === "heading") return <h3 key={index}>{inlineText(lines[0])}</h3>;
+    if (kind === "p") return <p key={index}>{inlineText(lines.join("\n"))}</p>;
+    const List = kind;
+    return <List key={index}>{lines.map((line, i) => <li key={i}>{inlineText(line)}</li>)}</List>;
+  });
+}
+
+export default function ChatMessages({
+  loadingDraft, loadError, onRetryLoad, starting, messages = [], pending, language, text,
+  canChooseStarter, locked, onSelectStarter, suggestions, canSkip, onSend, w,
+}) {
+  const feed = useRef(null);
+  const atLatest = useRef(true);
+  const wasPending = useRef(false);
+  const [readingHistory, setReadingHistory] = useState(false);
+
+  useLayoutEffect(() => {
+    if (pending && !wasPending.current) atLatest.current = true;
+    wasPending.current = Boolean(pending);
+    if (atLatest.current && feed.current) feed.current.scrollTop = feed.current.scrollHeight;
+  }, [messages.length, pending, suggestions?.length, canSkip]);
+
   function jumpToLatest() {
-    const log = transcriptRef.current;
+    const log = feed.current;
     if (!log) return;
     log.focus({ preventScroll: true });
     log.scrollTop = log.scrollHeight;
-    atLatestRef.current = true;
+    atLatest.current = true;
     setReadingHistory(false);
   }
 
-  return (
-    <>
-      <div className="conversation-notices">
-        <Notice error={loadError} onRetry={onRetryLoad} />
-        {["payment", "investment", "shopping", "job"].includes(category) && (
-          <p className="portal-guidance">
-            {w("urgent")} <a href="tel:1930">1930</a> ·{" "}
-            <a href="https://cybercrime.gov.in">cybercrime.gov.in</a>
-          </p>
-        )}
-        {["blackmail", "harassment"].includes(category) && (
-          <p className="portal-guidance">{w("danger")}</p>
-        )}
-      </div>
+  function submitSuggestion(value) {
+    atLatest.current = true;
+    onSend(value);
+  }
 
-      <div className="conversation-message-area">
-        <div
-          ref={transcriptRef}
-          className="conversation-feed"
-          role="region"
-          aria-label={w("transcript")}
-          tabIndex={0}
-          onScroll={trackTranscriptScroll}
-        >
-          <div className="portal-log" role="log" aria-live="polite">
-            {loadingDraft ? (
-              !loadError && <p role="status">{w("loading")}</p>
-            ) : starting ? (
-              <div className="chat-introduction">
-                <h2>{w("incidentWelcome")}</h2>
-                <p>{w("welcomeBody")}</p>
-              </div>
-            ) : (
-              <article className="portal-bubble">
-                <span className="sr-only">{w("assistant")}: </span>
-                <p>{w("intro")}</p>
-              </article>
-            )}
-
-            {messages?.map((entry, index) => {
-              const mine = entry.role?.toLowerCase() === "user";
-              const incoming = !mine && index === newReplyIndex;
-              const body = special.includes(entry.text)
-                ? label(entry.text, language)
-                : entry.text;
-
-              return (
-                <article
-                  key={entry.id || index}
-                  className={"portal-bubble" + (mine ? " mine" : "")}
-                >
-                  <span className="sr-only">{w(mine ? "you" : "assistant")}: </span>
-                  <p id={questionInChat && entry === lastReply ? "current-chat-question" : undefined}>
-                    {incoming ? <IncomingReply text={body} /> : body}
-                  </p>
-                  {!mine && entry.source && <small>{w(entry.source)}</small>}
-                </article>
-              );
-            })}
-
-            {awaitingReply && (
-              <div className="portal-bubble reply-pending">
-                <ShieldCheck size={16} aria-hidden="true" />
-                <span>{w("preparingReply")}</span>
-                <span className="typing-dots" aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-              </div>
-            )}
-          </div>
+  function renderMessage(entry, index) {
+    const mine = entry.role?.toLowerCase() === "user";
+    const body = special.includes(entry.text) ? label(entry.text, language) : entry.text;
+    return (
+      <article key={entry.id || index} className={"chat-message" + (mine ? " mine" : "")} data-pending={entry.pending || undefined}>
+        <span className="sr-only">{w(mine ? "you" : "assistant")}</span>
+        {!mine && <span className="chat-avatar" aria-hidden="true"><ShieldCheck size={17} /></span>}
+        <div className="chat-message-content">
+          {mine ? (body && <p>{body}</p>) : <ReplyText text={body || ""} />}
+          {entry.attachment && <p className="chat-message-file"><Paperclip size={14} aria-hidden="true" />{entry.attachment.name}</p>}
         </div>
+      </article>
+    );
+  }
 
-        {starting && (
-          <aside className="chat-quick-start" aria-labelledby="starter-title">
-            <h2 id="starter-title">{w("startWithPrompt")}</h2>
-            <div className="chat-starters">
-              {starters.map(({ id, topic, Icon, title, prompt }) => (
-                <button
-                  type="button"
-                  key={id}
-                  data-topic={topic}
-                  aria-pressed={text === w(prompt)}
-                  disabled={locked || !canChooseStarter}
-                  onClick={() => onSelectStarter(prompt)}
-                >
-                  <span className="chat-starter-icon">
-                    <Icon size={19} aria-hidden="true" />
-                  </span>
-                  <span>{w(title)}</span>
-                </button>
+  return (
+    <div className="conversation-message-area">
+      <div ref={feed} className="conversation-feed" role="region" aria-label={w("transcript")} tabIndex={0}
+        onScroll={({ currentTarget: log }) => {
+          const nearBottom = log.scrollHeight - log.clientHeight - log.scrollTop <= 32;
+          atLatest.current = nearBottom;
+          setReadingHistory(!nearBottom);
+        }}>
+        <div className={"chat-content" + (starting ? " chat-content-welcome" : "")}>
+          <Notice error={loadError} onRetry={onRetryLoad} />
+          {loadingDraft && !loadError && <p role="status">{w("loading")}</p>}
+          {starting && (
+            <div className="chat-introduction">
+              <span className="chat-welcome-icon"><ShieldCheck size={24} aria-hidden="true" /></span>
+              <h2>{w("incidentWelcome")}</h2>
+              <p>{w("workspaceWelcome")}</p>
+              <div className="chat-starters">
+                {starters.map(({ id, Icon, title, prompt }) => (
+                  <button key={id} type="button" aria-pressed={text === w(prompt)}
+                    disabled={locked || !canChooseStarter} onClick={() => onSelectStarter(prompt)}>
+                    <Icon size={18} aria-hidden="true" />
+                    <span>{w(title)}</span>
+                    <ArrowUpRight size={14} className="chat-starter-arrow" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="portal-log" role="log" aria-live="polite">
+            {messages.map(renderMessage)}
+            {pending && renderMessage({ role: "user", ...pending, pending: true }, messages.length)}
+          </div>
+          {pending && <div className="reply-pending" role="status">
+            <span className="chat-avatar" aria-hidden="true"><ShieldCheck size={17} /></span>
+            {w(pending.attachment ? "sendingEvidence" : "preparingReply")}
+          </div>}
+          {!locked && !text.trim() && !pending && (suggestions?.length > 0 || canSkip) &&
+            <div className="chat-suggested" role="group" aria-label={w("replyOptions")}>
+              {suggestions?.map((value) => (
+                <button type="button" key={value} onClick={() => submitSuggestion(value)}>{value}</button>
               ))}
-            </div>
-            <div className="chat-preparation">
-              <h3>
-                <ClipboardList size={18} aria-hidden="true" />
-                {w("keepReady")}
-              </h3>
-              <p>{w("keepReadyBody")}</p>
-            </div>
-          </aside>
-        )}
-
-        {readingHistory && (
-          <button type="button" className="conversation-latest" onClick={jumpToLatest}>
-            <ChevronDown size={16} aria-hidden="true" />
-            {w("latestMessages")}
-          </button>
-        )}
+              {canSkip && <>
+                <button type="button" onClick={() => submitSuggestion(SKIPPED)}>{w("skip")}</button>
+                <button type="button" onClick={() => submitSuggestion(UNKNOWN)}><CircleHelp size={14} aria-hidden="true" />{w("unknown")}</button>
+              </>}
+            </div>}
+        </div>
       </div>
-    </>
+      {readingHistory && <button type="button" className="conversation-latest" onClick={jumpToLatest}>
+        <ArrowDown size={16} aria-hidden="true" />{w("latestMessages")}
+      </button>}
+    </div>
   );
 }

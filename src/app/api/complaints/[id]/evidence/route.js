@@ -1,3 +1,4 @@
+import { invalidComplaintOrigin } from "@/lib/complaints/origin";
 import { db } from "@/lib/db";
 import { chatChanges, commit, getComplaint } from "@/lib/complaints/operations";
 import {
@@ -12,7 +13,7 @@ import {
 import { current } from "@/lib/auth";
 
 // GET & POST /api/complaints/[id]/evidence — Lists or attaches evidence files on an existing draft.
-// In chat mode, POST can also include an answer to the current interview question.
+// In chat mode, POST processes the message and attaches the file in the same transaction.
 export async function GET(_request, { params }) {
   const user = await current();
   if (!user) {
@@ -38,6 +39,8 @@ export async function GET(_request, { params }) {
 }
 
 export async function POST(request, context) {
+  const originError = invalidComplaintOrigin(request);
+  if (originError) return originError;
   const user = await current();
   if (!user) {
     return Response.json(
@@ -79,55 +82,41 @@ export async function POST(request, context) {
   }
   const file = uploaded.file;
 
-  const answer = form.get("answer");
-  let edits;
-  if (answer) {
-    edits = await chatChanges(currentComplaint, {
-      text: answer,
-      version: currentComplaint.version,
-    });
-    if (edits.error) {
-      return Response.json(
-        { error: edits.error },
-        { status: edits.status },
-      );
-    }
-  }
-
   const storageError = await checkStorage(db, user.id, file.size);
   if (storageError) {
-    return Response.json(
-      { error: storageError.error },
-      { status: storageError.status },
-    );
+    return Response.json({ error: storageError.error }, { status: storageError.status });
   }
 
   const existingFiles = await listEvidence(currentComplaint.id, db);
   if (hasMaxEvidence(existingFiles)) {
-    return Response.json(
-      { error: "A complaint can have up to 5 evidence files." },
-      { status: 400 },
-    );
+    return Response.json({ error: "A complaint can have up to 5 evidence files." }, { status: 400 });
   }
 
-  const complaint = edits
-    ? await commit(currentComplaint, edits.data, db)
-    : await reviseEvidenceDraft(db, currentComplaint);
-  if (!complaint) {
-    return Response.json(
-      { error: "This draft changed. Reload before continuing." },
-      { status: 409 },
-    );
-  }
-
-  const saved = await db.evidenceFile.create({
-    data: { ...file, complaintId: currentComplaint.id },
-    select: evidenceMetadata,
-  });
-
-  const result = { version: complaint.version, files: [...existingFiles, saved] };
+  const answer = form.get("answer");
+  let edits;
   if (form.has("answer")) {
-    result.complaint = complaint;
+    edits = await chatChanges(currentComplaint, {
+      text: answer,
+      version: currentComplaint.version,
+    }, existingFiles, true);
+    if (edits.error) return Response.json({ error: edits.error }, { status: edits.status });
+  }
+
+  const result = await db.$transaction(async (tx) => {
+    const complaint = edits
+      ? await commit(currentComplaint, edits.data, tx)
+      : await reviseEvidenceDraft(tx, currentComplaint);
+    if (!complaint) return null;
+
+    const saved = await tx.evidenceFile.create({
+      data: { ...file, complaintId: currentComplaint.id },
+      select: evidenceMetadata,
+    });
+    return { version: complaint.version, files: [...existingFiles, saved],
+      ...(edits && { complaint }) };
+  });
+  if (!result) {
+    return Response.json({ error: "This draft changed. Reload before continuing." }, { status: 409 });
   }
   return Response.json(result);
 }
