@@ -1,36 +1,51 @@
 "use client";
-import { portalLanguages } from "@/config/languages";
+
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useState, useEffect, useRef } from "react";
-import { ArrowUp, CircleUser, ExternalLink, LayoutDashboard, Menu, PhoneCall, ShieldCheck, X } from "lucide-react";
-import { nationalCybercrimePortal, financialFraudHelpline } from "@/config/reporting";
-import { words } from "@/locales/portal";
+import {
+  ArrowUp,
+  CircleUser,
+  ExternalLink,
+  LayoutDashboard,
+  Menu,
+  PhoneCall,
+  ShieldCheck,
+  X,
+} from "lucide-react";
+import LanguageDropdown from "@/components/ui/LanguageDropdown";
+import { portalLanguages } from "@/config/languages";
+import { financialFraudHelpline, nationalCybercrimePortal } from "@/config/reporting";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
-import LanguageDropdown from "../ui/LanguageDropdown";
+import { words } from "@/locales/portal";
 import { useLanguage } from "./LanguageProvider";
 
-const workspaceRoute = /^\/(?:assistant|dashboard|complaints|profile|admin|editor)(?:\/|$)/;
-const assistantRoute = /^\/assistant(?:\/|$)/;
+const WORKSPACE_ROUTE = /^\/(?:assistant|dashboard|complaints|profile|admin|editor)(?:\/|$)/;
+const ASSISTANT_ROUTE = /^\/assistant(?:\/|$)/;
 const SiteAccountContext = createContext(null);
 
 export function SiteAccountProvider({ children }) {
   const path = usePathname();
   const [user, setUser] = useState(null);
+
   useEffect(() => {
     let active = true;
     fetch("/api/account", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : { user: null }))
-      .then((d) => {
+      .then((response) => (response.ok ? response.json() : { user: null }))
+      .then((data) => {
         if (active) {
-          setUser(d.user ?? null);
+          setUser(data.user ?? null);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        // Leave visitor mode active when the account check cannot complete.
+      });
+
     return () => {
       active = false;
     };
   }, [path]);
+
   return <SiteAccountContext.Provider value={user}>{children}</SiteAccountContext.Provider>;
 }
 
@@ -42,104 +57,162 @@ export function Header() {
   const { t, lang, setLang } = useLanguage();
   const path = usePathname();
   const user = useSiteAccount();
+
   const [menuPath, setMenuPath] = useState(null);
   const [scrolled, setScrolled] = useState(false);
-  const menuButton = useRef(null);
-  const navigation = useRef(null);
-  const menuOpen = menuPath === path;
+  const menuButtonRef = useRef(null);
+  const navigationRef = useRef(null);
+  const isMenuOpen = menuPath === path;
 
   useEffect(() => {
-    function onScroll() {
-      const next = window.scrollY > 12;
-      setScrolled((prev) => (prev === next ? prev : next));
+    function handleScroll() {
+      const nextScrolled = window.scrollY > 12;
+      setScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
     }
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
   }, [path]);
 
   useEffect(() => {
-    if (menuOpen && menuButton.current?.getClientRects().length) {
-      navigation.current?.querySelector("a")?.focus();
+    if (isMenuOpen && menuButtonRef.current?.getClientRects().length) {
+      navigationRef.current?.querySelector("a")?.focus();
     }
-  }, [menuOpen]);
+  }, [isMenuOpen]);
 
-  const items = [
+  const navItems = [
     ["/", t("Home", "मुखपृष्ठ", "ਮੁੱਖ ਪੰਨਾ")],
     ["/assistant", words("homeNavAssistant", lang)],
     ["/awareness", words("homeNavAwareness", lang)],
     ["/help", t("Help", "सहायता", "ਮਦਦ")],
   ];
-  const isWorkspace = workspaceRoute.test(path);
-  const activeHref = items.find(([href]) => path === href || (href !== "/" && path.startsWith(href + "/")))?.[0];
-  const register = t("Register", "पंजीकरण", "ਰਜਿਸਟਰ");
+
+  const isWorkspace = WORKSPACE_ROUTE.test(path);
+  const activeHref = navItems.find(
+    ([href]) => path === href || (href !== "/" && path.startsWith(`${href}/`))
+  )?.[0];
+
+  const registerLabel = t("Register", "पंजीकरण", "ਰਜਿਸਟਰ");
   const accountHref = user ? "/dashboard" : "/login";
   const accountLabel = user
     ? t("Dashboard", "डैशबोर्ड", "ਡੈਸ਼ਬੋਰਡ")
     : t("Sign in", "लॉग इन", "ਲਾਗ ਇਨ");
   const AccountIcon = user ? LayoutDashboard : CircleUser;
-  let activeAccount;
-  if (path === accountHref) activeAccount = "page";
-  else if (user && (path === "/profile" || /^\/complaints(?:\/|$)/.test(path))) activeAccount = "location";
-  const siteLanguage = words("siteLanguage", lang);
-  const accountExtra = user?.role === "ADMIN"
-    ? ["/admin", t("Admin", "प्रशासक", "ਪ੍ਰਬੰਧਕ")]
-    : user ? null : ["/register", register];
+
+  let activeAccountState;
+  if (path === accountHref) {
+    activeAccountState = "page";
+  } else if (user && (path === "/profile" || /^\/complaints(?:\/|$)/.test(path))) {
+    activeAccountState = "location";
+  }
+
+  let accountExtra = null;
+  if (user?.role === "ADMIN") {
+    accountExtra = ["/admin", t("Admin", "प्रशासक", "ਪ੍ਰਬੰਧਕ")];
+  } else if (!user) {
+    accountExtra = ["/register", registerLabel];
+  }
+
   const extraLink = accountExtra && (
-    <Link className="join-nav" href={accountExtra[0]} aria-current={path === accountExtra[0] ? "page" : undefined}
-      onClick={() => setMenuPath(null)}>{accountExtra[1]}</Link>
+    <Link
+      className="join-nav"
+      href={accountExtra[0]}
+      aria-current={path === accountExtra[0] ? "page" : undefined}
+      onClick={() => setMenuPath(null)}
+    >
+      {accountExtra[1]}
+    </Link>
   );
 
-  function closeOnEscape(event) {
-    if (event.key === "Escape" && menuOpen && menuButton.current?.getClientRects().length) {
+  const siteLanguageLabel = words("siteLanguage", lang);
+
+  function handleHeaderKeyDown(event) {
+    if (event.key === "Escape" && isMenuOpen && menuButtonRef.current?.getClientRects().length) {
       event.preventDefault();
       setMenuPath(null);
-      menuButton.current.focus();
+      menuButtonRef.current.focus();
     }
   }
 
   return (
-    <header className="mast" data-variant={isWorkspace ? "workspace" : "public"} data-scrolled={scrolled || undefined} onKeyDown={closeOnEscape}>
+    <header
+      className="mast"
+      data-variant={isWorkspace ? "workspace" : "public"}
+      data-scrolled={scrolled || undefined}
+      onKeyDown={handleHeaderKeyDown}
+    >
       <div className="mast-inner">
         <Link className="brand" href="/" onClick={() => setMenuPath(null)}>
           <ShieldCheck size={20} strokeWidth={1.9} aria-hidden="true" />
           <span className="brand-name">CyberSahay</span>
         </Link>
-        <nav ref={navigation} id="site-navigation" data-open={menuOpen} aria-label={t("Navigation", "नेविगेशन", "ਨੇਵੀਗੇਸ਼ਨ")}>
-          {items.map(([href, title]) => (
-            <Link key={href} aria-current={href === activeHref ? (href === path ? "page" : "location") : undefined}
-              href={href} onClick={() => setMenuPath(null)}>
-              {title}
-            </Link>
-          ))}
+
+        <nav
+          ref={navigationRef}
+          id="site-navigation"
+          data-open={isMenuOpen}
+          aria-label={t("Navigation", "नेविगेशन", "ਨੇਵੀਗੇਸ਼ਨ")}
+        >
+          {navItems.map(([href, title]) => {
+            let ariaCurrent;
+            if (href === activeHref) {
+              ariaCurrent = href === path ? "page" : "location";
+            }
+
+            return (
+              <Link
+                key={href}
+                aria-current={ariaCurrent}
+                href={href}
+                onClick={() => setMenuPath(null)}
+              >
+                {title}
+              </Link>
+            );
+          })}
           {extraLink && <div className="mast-menu-extra">{extraLink}</div>}
         </nav>
+
         <div className="mast-actions">
           <div className="mast-extra">{extraLink}</div>
+
           <LanguageDropdown
             options={portalLanguages}
             value={lang}
             onChange={setLang}
-            ariaLabel={siteLanguage}
-            title={siteLanguage}
+            ariaLabel={siteLanguageLabel}
+            title={siteLanguageLabel}
             variant="mast"
             showGlobe
             menuAlign="end"
           />
-          <Link className="btn small mast-account" href={accountHref} aria-label={accountLabel} aria-current={activeAccount}
-            onClick={() => setMenuPath(null)}>
-            <AccountIcon size={16} strokeWidth={1.9} aria-hidden="true" /><span>{accountLabel}</span>
+
+          <Link
+            className="btn small mast-account"
+            href={accountHref}
+            aria-label={accountLabel}
+            aria-current={activeAccountState}
+            onClick={() => setMenuPath(null)}
+          >
+            <AccountIcon size={16} strokeWidth={1.9} aria-hidden="true" />
+            <span>{accountLabel}</span>
           </Link>
+
           <button
             className="mast-toggle"
             type="button"
-            ref={menuButton}
-            aria-expanded={menuOpen}
+            ref={menuButtonRef}
+            aria-expanded={isMenuOpen}
             aria-controls="site-navigation"
-            aria-label={menuOpen ? t("Close menu", "मेनू बंद करें", "ਮੀਨੂ ਬੰਦ ਕਰੋ") : t("Open menu", "मेनू खोलें", "ਮੀਨੂ ਖੋਲ੍ਹੋ")}
-            onClick={() => setMenuPath(menuOpen ? null : path)}
+            aria-label={
+              isMenuOpen
+                ? t("Close menu", "मेनू बंद करें", "ਮੀਨੂ ਬੰਦ ਕਰੋ")
+                : t("Open menu", "मेनू खोलें", "ਮੀਨੂ ਖੋਲ੍ਹੋ")
+            }
+            onClick={() => setMenuPath(isMenuOpen ? null : path)}
           >
-            {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+            {isMenuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
           </button>
         </div>
       </div>
@@ -151,15 +224,19 @@ export function Footer() {
   const { t, lang } = useLanguage();
   const path = usePathname();
   const user = useSiteAccount();
-  const isAssistant = assistantRoute.test(path);
+  const isAssistant = ASSISTANT_ROUTE.test(path);
   const footerRef = useScrollReveal(isAssistant ? "assistant" : path);
   const year = new Date().getFullYear();
 
-  if (isAssistant) return null;
+  if (isAssistant) {
+    return null;
+  }
 
-  function scrollToTop() {
-    const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+  function handleScrollToTop() {
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
   }
 
   return (
@@ -178,21 +255,41 @@ export function Footer() {
           <div className="foot-column">
             <h3>{words("footerPlatform", lang)}</h3>
             <ul role="list">
-              <li><Link href="/">{t("Home", "मुखपृष्ठ", "ਮੁੱਖ ਪੰਨਾ")}</Link></li>
-              <li><Link href="/assistant">{words("homeNavAssistant", lang)}</Link></li>
-              {user && <li><Link href="/dashboard">{t("Dashboard", "डैशबोर्ड", "ਡੈਸ਼ਬੋਰਡ")}</Link></li>}
-              <li><Link href="/awareness">{words("homeNavAwareness", lang)}</Link></li>
+              <li>
+                <Link href="/">{t("Home", "मुखपृष्ठ", "ਮੁੱਖ ਪੰਨਾ")}</Link>
+              </li>
+              <li>
+                <Link href="/assistant">{words("homeNavAssistant", lang)}</Link>
+              </li>
+              {user && (
+                <li>
+                  <Link href="/dashboard">{t("Dashboard", "डैशबोर्ड", "ਡੈਸ਼ਬੋਰਡ")}</Link>
+                </li>
+              )}
+              <li>
+                <Link href="/awareness">{words("homeNavAwareness", lang)}</Link>
+              </li>
             </ul>
           </div>
 
           <div className="foot-column">
             <h3>{words("footerResources", lang)}</h3>
             <ul role="list">
-              <li><Link href="/awareness#guide-results">{words("footerSafetyGuides", lang)}</Link></li>
-              <li><Link href="/help#official-reporting">{words("reportingGuide", lang)}</Link></li>
-              <li><Link href="/awareness/evidence-timeline">{words("footerEvidenceGuide", lang)}</Link></li>
-              <li><Link href="/help">{words("footerHelpCentre", lang)}</Link></li>
-              <li><Link href="/about">{t("About", "परिचय", "ਜਾਣਕਾਰੀ")}</Link></li>
+              <li>
+                <Link href="/awareness#guide-results">{words("footerSafetyGuides", lang)}</Link>
+              </li>
+              <li>
+                <Link href="/help#official-reporting">{words("reportingGuide", lang)}</Link>
+              </li>
+              <li>
+                <Link href="/awareness/evidence-timeline">{words("footerEvidenceGuide", lang)}</Link>
+              </li>
+              <li>
+                <Link href="/help">{words("footerHelpCentre", lang)}</Link>
+              </li>
+              <li>
+                <Link href="/about">{t("About", "परिचय", "ਜਾਣਕਾਰੀ")}</Link>
+              </li>
             </ul>
           </div>
 
@@ -202,11 +299,18 @@ export function Footer() {
               <li>
                 <a className="foot-official-link" href={`tel:${financialFraudHelpline}`}>
                   <PhoneCall size={15} aria-hidden="true" />
-                  <span>{words("homeCall", lang)} {financialFraudHelpline}</span>
+                  <span>
+                    {words("homeCall", lang)} {financialFraudHelpline}
+                  </span>
                 </a>
               </li>
               <li>
-                <a className="foot-official-link" href={nationalCybercrimePortal} target="_blank" rel="noopener noreferrer">
+                <a
+                  className="foot-official-link"
+                  href={nationalCybercrimePortal}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   <span>{words("homeOfficial", lang)}</span>
                   <ExternalLink size={14} aria-hidden="true" />
                 </a>
@@ -223,7 +327,7 @@ export function Footer() {
               <Link href="/privacy">{words("homePrivacy", lang)}</Link>
               <Link href="/terms">{t("Terms", "शर्तें", "ਸ਼ਰਤਾਂ")}</Link>
             </nav>
-            <button type="button" className="foot-top" onClick={scrollToTop}>
+            <button type="button" className="foot-top" onClick={handleScrollToTop}>
               <ArrowUp size={15} aria-hidden="true" />
               <span>{words("backToTop", lang)}</span>
             </button>

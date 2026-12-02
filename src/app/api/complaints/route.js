@@ -61,7 +61,9 @@ export async function GET(request) {
   }
 
   const params = new URL(request.url).searchParams;
-  if (params.get("view") === "dashboard") return dashboardSummary(user.id);
+  if (params.get("view") === "dashboard") {
+    return dashboardSummary(user.id);
+  }
 
   const cursor = params.get("cursor");
   const filter = params.get("filter");
@@ -113,7 +115,9 @@ export async function GET(request) {
 // POST /api/complaints — Called by the Assistant on the first text message to create a blank draft.
 export async function POST(request) {
   const originError = invalidComplaintOrigin(request);
-  if (originError) return originError;
+  if (originError) {
+    return originError;
+  }
   const user = await current();
   if (!user) {
     return Response.json(

@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { passwordRuleError, validAccountName, validPassword } from "@/lib/account-validation";
+import { invalidRequestOrigin } from "@/lib/origin";
 import {
   clearSession,
   current,
@@ -170,6 +171,11 @@ export async function GET() {
 
 // POST /api/account — Handles login, registration, logout, profile updates, password change, and deletion.
 export async function POST(request) {
+  const originError = invalidRequestOrigin(request);
+  if (originError) {
+    return originError;
+  }
+
   const data = await request.json().catch(() => null);
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     return Response.json({ error: "Invalid request." }, { status: 400 });

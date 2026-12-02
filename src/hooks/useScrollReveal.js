@@ -3,16 +3,20 @@
 import { useEffect, useRef } from "react";
 
 export function useScrollReveal(pageKey) {
-  const region = useRef(null);
+  const regionRef = useRef(null);
 
   useEffect(() => {
-    const container = region.current;
-    if (!container || !("IntersectionObserver" in window)) return;
+    const container = regionRef.current;
+    if (!container || !("IntersectionObserver" in window)) {
+      return undefined;
+    }
 
-    const motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: no-preference)");
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!motion.matches) return;
+        if (!motionQuery.matches) {
+          return;
+        }
         for (const entry of entries) {
           if (entry.isIntersecting) {
             entry.target.dataset.revealed = "";
@@ -20,19 +24,24 @@ export function useScrollReveal(pageKey) {
           }
         }
       },
-      { rootMargin: "0px 0px -36px 0px", threshold: 0.06 },
+      { rootMargin: "0px 0px -36px 0px", threshold: 0.06 }
     );
 
     // Observe only unrevealed elements and reveal above-the-fold items immediately.
     function watchSections() {
       observer.disconnect();
-      if (!motion.matches) {
+      if (!motionQuery.matches) {
         delete container.dataset.revealReady;
         return;
       }
+
       container.dataset.revealReady = "true";
       const thresholdY = window.innerHeight * 0.96;
-      for (const section of container.querySelectorAll("[data-scroll-reveal]:not([data-revealed]), [data-stagger]:not([data-revealed])")) {
+      const targets = container.querySelectorAll(
+        "[data-scroll-reveal]:not([data-revealed]), [data-stagger]:not([data-revealed])"
+      );
+
+      for (const section of targets) {
         if (section.getBoundingClientRect().top < thresholdY) {
           section.dataset.revealed = "";
         } else {
@@ -42,58 +51,71 @@ export function useScrollReveal(pageKey) {
     }
 
     watchSections();
-    motion.addEventListener?.("change", watchSections);
+    motionQuery.addEventListener?.("change", watchSections);
+
     return () => {
-      motion.removeEventListener?.("change", watchSections);
+      motionQuery.removeEventListener?.("change", watchSections);
       observer.disconnect();
       delete container.dataset.revealReady;
     };
   }, [pageKey]);
 
-  return region;
+  return regionRef;
 }
 
 // Updates CSS custom property --parallax-y on [data-parallax] elements on desktop only.
 export function useParallax(containerRef, pageKey) {
   useEffect(() => {
     const root = containerRef.current;
-    if (!root) return;
-    const motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
-    const desktop = window.matchMedia("(min-width: 960px)");
-    let frame = 0;
+    if (!root) {
+      return undefined;
+    }
 
-    function update() {
-      frame = 0;
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: no-preference)");
+    const desktopQuery = window.matchMedia("(min-width: 960px)");
+    let frameId = 0;
+
+    function updateParallax() {
+      frameId = 0;
       const targets = root.querySelectorAll("[data-parallax]");
-      if (!motion.matches || !desktop.matches) {
-        for (const el of targets) el.style.removeProperty("--parallax-y");
+
+      if (!motionQuery.matches || !desktopQuery.matches) {
+        for (const element of targets) {
+          element.style.removeProperty("--parallax-y");
+        }
         return;
       }
-      const vh = window.innerHeight || 900;
-      for (const el of targets) {
-        const factor = Number(el.dataset.parallax || 10);
-        const rect = el.getBoundingClientRect();
-        const centerOffset = (rect.top + rect.height / 2 - vh / 2) / vh;
+
+      const viewportHeight = window.innerHeight || 900;
+      for (const element of targets) {
+        const factor = Number(element.dataset.parallax || 10);
+        const rect = element.getBoundingClientRect();
+        const centerOffset = (rect.top + rect.height / 2 - viewportHeight / 2) / viewportHeight;
         const shift = Math.max(-factor, Math.min(factor, -centerOffset * factor * 1.4));
-        el.style.setProperty("--parallax-y", `${shift.toFixed(1)}px`);
+        element.style.setProperty("--parallax-y", `${shift.toFixed(1)}px`);
       }
     }
 
-    function schedule() {
-      if (!frame) frame = window.requestAnimationFrame(update);
+    function scheduleUpdate() {
+      if (!frameId) {
+        frameId = window.requestAnimationFrame(updateParallax);
+      }
     }
 
-    update();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule, { passive: true });
-    motion.addEventListener?.("change", update);
-    desktop.addEventListener?.("change", update);
+    updateParallax();
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
+    motionQuery.addEventListener?.("change", updateParallax);
+    desktopQuery.addEventListener?.("change", updateParallax);
+
     return () => {
-      if (frame) window.cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      motion.removeEventListener?.("change", update);
-      desktop.removeEventListener?.("change", update);
+      if (frameId) {
+        window.cancelAnimationFrame(frameId);
+      }
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+      motionQuery.removeEventListener?.("change", updateParallax);
+      desktopQuery.removeEventListener?.("change", updateParallax);
     };
   }, [containerRef, pageKey]);
 }

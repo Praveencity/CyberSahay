@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 import { Building2, Download, ExternalLink, PhoneCall } from "lucide-react";
-import { financialFraudHelpline, nationalCybercrimePortal, trackCybercrimeReport } from "@/config/reporting";
+import {
+  financialFraudHelpline,
+  nationalCybercrimePortal,
+  trackCybercrimeReport,
+} from "@/config/reporting";
 import { evidenceOptions } from "@/lib/complaints/assistance";
 import { getRelatedCategories } from "@/lib/complaints/workflow";
 
@@ -12,6 +16,14 @@ function readStoredJson(key, fallback) {
     return raw ? JSON.parse(raw) : fallback;
   } catch {
     return fallback;
+  }
+}
+
+function legacyAcknowledgement(key) {
+  try {
+    return localStorage.getItem(key) || "";
+  } catch {
+    return "";
   }
 }
 
@@ -28,9 +40,30 @@ export default function SubmissionGuide({ complaint, files, t, w, onReport, disa
       const next = { ...prev, [key]: !prev[key] };
       try {
         localStorage.setItem(checklistStorageKey, JSON.stringify(next));
-      } catch {}
+      } catch {
+        // Ignore storage errors in restricted browser modes.
+      }
       return next;
     });
+  }
+
+  async function handleSubmitReport(e) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const saved = await onReport({
+      type: "report",
+      acknowledgement: form.get("acknowledgement"),
+      reported: form.has("reported"),
+    });
+
+    if (saved) {
+      try {
+        localStorage.removeItem(ackStorageKey);
+      } catch {
+        // Ignore storage cleanup errors.
+      }
+      setReportSaved(true);
+    }
   }
 
   const language = complaint?.language || "en";
@@ -138,20 +171,22 @@ export default function SubmissionGuide({ complaint, files, t, w, onReport, disa
         </div>
       </div>
 
-      {complaint && <div className="portal-recommended-evidence">
-        <h3>
-          {t(
-            "Recommended supporting evidence for this category",
-            "इस श्रेणी के लिए अनुशंसित सहायक साक्ष्य",
-            "ਇਸ ਸ਼੍ਰੇਣੀ ਲਈ ਸਿਫ਼ਾਰਸ਼ ਕੀਤੇ ਸਹਾਇਕ ਸਬੂਤ",
-          )}
-        </h3>
-        <ul>
-          {recommendedEvidence.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </div>}
+      {complaint && (
+        <div className="portal-recommended-evidence">
+          <h3>
+            {t(
+              "Recommended supporting evidence for this category",
+              "इस श्रेणी के लिए अनुशंसित सहायक साक्ष्य",
+              "ਇਸ ਸ਼੍ਰੇਣੀ ਲਈ ਸਿਫ਼ਾਰਸ਼ ਕੀਤੇ ਸਹਾਇਕ ਸਬੂਤ"
+            )}
+          </h3>
+          <ul>
+            {recommendedEvidence.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {files.length > 0 && (
         <div className="portal-evidence-downloads">
@@ -186,63 +221,66 @@ export default function SubmissionGuide({ complaint, files, t, w, onReport, disa
       <a className="portal-link" href={trackCybercrimeReport} target="_blank" rel="noopener noreferrer">
         {w("trackOfficialReport")}
       </a>
-      {complaint && <div className="portal-filing-checklist">
-        <h3>
-          {t(
-            "Documents and steps before you file",
-            "शिकायत दर्ज करने से पहले आवश्यक दस्तावेज़ और कदम",
-            "ਸ਼ਿਕਾਇਤ ਦਰਜ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਲੋੜੀਂਦੇ ਦਸਤਾਵੇਜ਼ ਅਤੇ ਕਦਮ",
-          )}
-        </h3>
-        <ul>
-          {checklistItems.map(([key, labelText]) => (
-            <li key={key}>
+      {complaint && (
+        <div className="portal-filing-checklist">
+          <h3>
+            {t(
+              "Documents and steps before you file",
+              "शिकायत दर्ज करने से पहले आवश्यक दस्तावेज़ और कदम",
+              "ਸ਼ਿਕਾਇਤ ਦਰਜ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਲੋੜੀਂਦੇ ਦਸਤਾਵੇਜ਼ ਅਤੇ ਕਦਮ"
+            )}
+          </h3>
+          <ul>
+            {checklistItems.map(([key, labelText]) => (
+              <li key={key}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(checks[key])}
+                    onChange={() => toggleCheck(key)}
+                  />
+                  <span>{labelText}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+
+          {onReport && (
+            <form
+              key={JSON.stringify(report)}
+              onChange={() => setReportSaved(false)}
+              onSubmit={handleSubmitReport}
+            >
+              <label className="portal-field portal-ack-field">
+                {w("ackByYou")}
+                <input
+                  type="text"
+                  name="acknowledgement"
+                  maxLength={100}
+                  defaultValue={report?.acknowledgement ?? legacyAcknowledgement(ackStorageKey)}
+                />
+              </label>
+
               <label>
                 <input
                   type="checkbox"
-                  checked={Boolean(checks[key])}
-                  onChange={() => toggleCheck(key)}
-                />
-                <span>{labelText}</span>
+                  name="reported"
+                  defaultChecked={report?.reported ?? Boolean(checks.submitted)}
+                />{" "}
+                {w("reportedByYou")}
               </label>
-            </li>
-          ))}
-        </ul>
-        {onReport && <form key={JSON.stringify(report)} onChange={() => setReportSaved(false)} onSubmit={async (e) => {
-          e.preventDefault();
-          const form = new FormData(e.currentTarget);
-          if (await onReport({
-            type: "report",
-            acknowledgement: form.get("acknowledgement"),
-            reported: form.has("reported"),
-          })) {
-            try { localStorage.removeItem(ackStorageKey); } catch {}
-            setReportSaved(true);
-          }
-        }}>
-          <label className="portal-field portal-ack-field">
-            {w("ackByYou")}
-            <input type="text" name="acknowledgement" maxLength={100}
-              defaultValue={report?.acknowledgement ?? legacyAcknowledgement(ackStorageKey)} />
-          </label>
-          <label>
-            <input type="checkbox" name="reported" defaultChecked={report?.reported ?? Boolean(checks.submitted)} />
-            {" "}{w("reportedByYou")}
-          </label>
-          <div className="portal-actions">
-            <button type="submit" className="portal-secondary" disabled={disabled}>{w("save")}</button>
-          </div>
-          {reportSaved && <p role="status">{w("saved")}</p>}
-        </form>}
-      </div>}
+
+              <div className="portal-actions">
+                <button type="submit" className="portal-secondary" disabled={disabled}>
+                  {w("save")}
+                </button>
+              </div>
+
+              {reportSaved && <p role="status">{w("saved")}</p>}
+            </form>
+          )}
+        </div>
+      )}
     </section>
   );
-}
-
-function legacyAcknowledgement(key) {
-  try {
-    return localStorage.getItem(key) || "";
-  } catch {
-    return "";
-  }
 }

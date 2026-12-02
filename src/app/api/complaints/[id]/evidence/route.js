@@ -40,7 +40,9 @@ export async function GET(_request, { params }) {
 
 export async function POST(request, context) {
   const originError = invalidComplaintOrigin(request);
-  if (originError) return originError;
+  if (originError) {
+    return originError;
+  }
   const user = await current();
   if (!user) {
     return Response.json(
@@ -95,25 +97,34 @@ export async function POST(request, context) {
   const answer = form.get("answer");
   let edits;
   if (form.has("answer")) {
-    edits = await chatChanges(currentComplaint, {
-      text: answer,
-      version: currentComplaint.version,
-    }, existingFiles, true);
-    if (edits.error) return Response.json({ error: edits.error }, { status: edits.status });
+    edits = await chatChanges(
+      currentComplaint,
+      { text: answer, version: currentComplaint.version },
+      existingFiles,
+      true
+    );
+    if (edits.error) {
+      return Response.json({ error: edits.error }, { status: edits.status });
+    }
   }
 
   const result = await db.$transaction(async (tx) => {
     const complaint = edits
       ? await commit(currentComplaint, edits.data, tx)
       : await reviseEvidenceDraft(tx, currentComplaint);
-    if (!complaint) return null;
+    if (!complaint) {
+      return null;
+    }
 
     const saved = await tx.evidenceFile.create({
       data: { ...file, complaintId: currentComplaint.id },
       select: evidenceMetadata,
     });
-    return { version: complaint.version, files: [...existingFiles, saved],
-      ...(edits && { complaint }) };
+    return {
+      version: complaint.version,
+      files: [...existingFiles, saved],
+      ...(edits && { complaint }),
+    };
   });
   if (!result) {
     return Response.json({ error: "This draft changed. Reload before continuing." }, { status: 409 });

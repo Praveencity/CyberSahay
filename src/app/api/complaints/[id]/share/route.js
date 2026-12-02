@@ -32,7 +32,9 @@ export async function GET(_request, context) {
 
 export async function POST(request, context) {
   const originError = invalidComplaintOrigin(request);
-  if (originError) return originError;
+  if (originError) {
+    return originError;
+  }
   const user = await current();
   if (!user) {
     return Response.json(
@@ -76,7 +78,9 @@ export async function POST(request, context) {
 
 export async function DELETE(request, context) {
   const originError = invalidComplaintOrigin(request);
-  if (originError) return originError;
+  if (originError) {
+    return originError;
+  }
   const user = await current();
   if (!user) {
     return Response.json(

@@ -101,7 +101,9 @@ export default function HelpCentre() {
   );
 
   const visibleEntries = useMemo(() => {
-    if (activeCategory === "all") return queryMatches;
+    if (activeCategory === "all") {
+      return queryMatches;
+    }
     return queryMatches.filter((entry) => entry.categoryId === activeCategory);
   }, [queryMatches, activeCategory]);
 

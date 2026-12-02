@@ -76,11 +76,16 @@ export default function Home() {
 
   function nudgeGuides(direction) {
     const viewport = guidesViewportRef.current;
-    if (!viewport) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!viewport) {
+      return;
+    }
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const card = viewport.querySelector(".awareness-topic");
     const step = card ? card.offsetWidth + 16 : viewport.clientWidth;
-    viewport.scrollBy({ left: direction * step, behavior: reduce ? "auto" : "smooth" });
+    viewport.scrollBy({
+      left: direction * step,
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
   }
 
   return (
@@ -119,8 +124,18 @@ export default function Home() {
                 )}
               </div>
               <div className="home-hero-meta">
-                <p><Globe size={15} aria-hidden="true" /><span><LanguageNames /></span></p>
-                <p><ShieldCheck size={15} aria-hidden="true" /><span>{w("homeTrust")}{" "}<Link href="/privacy">{w("homePrivacy")}</Link></span></p>
+                <p>
+                  <Globe size={15} aria-hidden="true" />
+                  <span>
+                    <LanguageNames />
+                  </span>
+                </p>
+                <p>
+                  <ShieldCheck size={15} aria-hidden="true" />
+                  <span>
+                    {w("homeTrust")} <Link href="/privacy">{w("homePrivacy")}</Link>
+                  </span>
+                </p>
               </div>
             </div>
             <HeroConversationPreview lang={lang} />
@@ -218,8 +233,11 @@ export default function Home() {
                   <h3>{t(...name)}</h3>
                   <p>{w(topicDescriptions[id])}</p>
                   <ul className="home-card-categories" role="list">
-                    {Object.entries(feedTypes).filter(([, [slug]]) => guideGroups[slug] === id)
-                      .map(([category]) => <li key={category}>{label(category, lang)}</li>)}
+                    {Object.entries(feedTypes)
+                      .filter(([, [slug]]) => guideGroups[slug] === id)
+                      .map(([category]) => (
+                        <li key={category}>{label(category, lang)}</li>
+                      ))}
                   </ul>
                 </div>
                 <ArrowRight size={17} aria-hidden="true" />
@@ -240,8 +258,14 @@ export default function Home() {
             <p>{w("homeLanguagesBody")}</p>
             <div className="home-language-links">
               {Object.entries(portalLanguages).map(([code, name]) => (
-                <Link lang={code} key={code} href={`/assistant?lang=${code}`} onClick={() => setLang(code)}>
-                  {name}<ArrowRight size={16} aria-hidden="true" />
+                <Link
+                  lang={code}
+                  key={code}
+                  href={`/assistant?lang=${code}`}
+                  onClick={() => setLang(code)}
+                >
+                  {name}
+                  <ArrowRight size={16} aria-hidden="true" />
                 </Link>
               ))}
             </div>
@@ -309,11 +333,28 @@ export default function Home() {
           <div>
             {questions.map((question) => (
               <details key={question}>
-                <summary>{w("homeFaq" + question)}<ChevronDown size={18} aria-hidden="true" /></summary>
+                <summary>
+                  {w(`homeFaq${question}`)}
+                  <ChevronDown size={18} aria-hidden="true" />
+                </summary>
                 <p>
-                  {question === "Languages" ? <LanguageNames /> : w("homeFaq" + question + "Answer")}
-                  {question === "Privacy" && <>{" "}<Link href="/privacy">{w("homePrivacy")}</Link></>}
-                  {question === "Report" && <>{" "}<OfficialLink>{w("homeOfficial")}</OfficialLink></>}
+                  {question === "Languages" ? (
+                    <LanguageNames />
+                  ) : (
+                    w(`homeFaq${question}Answer`)
+                  )}
+                  {question === "Privacy" && (
+                    <>
+                      {" "}
+                      <Link href="/privacy">{w("homePrivacy")}</Link>
+                    </>
+                  )}
+                  {question === "Report" && (
+                    <>
+                      {" "}
+                      <OfficialLink>{w("homeOfficial")}</OfficialLink>
+                    </>
+                  )}
                 </p>
               </details>
             ))}

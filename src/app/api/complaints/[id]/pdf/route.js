@@ -9,7 +9,9 @@ import { confirmedComplaint, draftAvailable } from "@/lib/complaints/assistance"
 // Shares the preview document formatter and marks explicit POST generation in complaint history.
 async function download(request, context) {
   const originError = request.method === "POST" && invalidComplaintOrigin(request);
-  if (originError) return originError;
+  if (originError) {
+    return originError;
+  }
   const user = await current();
   if (!user) {
     return Response.json(

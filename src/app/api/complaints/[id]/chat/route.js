@@ -7,7 +7,9 @@ import { chatChanges, commit, getComplaint } from "@/lib/complaints/operations";
 // Flow: verify owner, load context, validate the assistance turn and save the updated draft.
 export async function POST(request, { params }) {
   const originError = invalidComplaintOrigin(request);
-  if (originError) return originError;
+  if (originError) {
+    return originError;
+  }
   const user = await current();
   if (!user) {
     return Response.json(

@@ -19,7 +19,7 @@
     "dev": "next dev",
     "build": "prisma generate && next build --webpack",
     "start": "next start",
-    "test": "node --test tests/workflow.test.mjs tests/auth.test.mjs tests/assistance.test.mjs",
+    "test": "node --test tests/workflow.test.mjs tests/auth.test.mjs tests/assistance.test.mjs tests/admin.test.mjs",
     "lint": "eslint src tests",
     "role": "node --env-file=.env scripts/set-role.mjs"
   },

@@ -10,8 +10,9 @@ try {
     where: { email: email.trim().toLowerCase() },
     data: { role },
   });
-  if (!result.count)
-    throw Error("Register the account before assigning a role.");
+  if (!result.count) {
+    throw new Error("Register the account before assigning a role.");
+  }
   console.log("Role assigned:", role);
 } finally {
   await db.$disconnect();

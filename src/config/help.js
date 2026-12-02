@@ -2,7 +2,9 @@
 // Every text block supports all four portal languages: en, hi, hi-Latn, pa.
 
 export function pickHelpText(textMap, lang) {
-  if (!textMap) return "";
+  if (!textMap) {
+    return "";
+  }
   return textMap[lang] || textMap.en || "";
 }
 
@@ -949,7 +951,9 @@ export const helpFaqEntries = [
 
 export function matchesHelpEntry(entry, rawQuery, lang) {
   const query = rawQuery.trim().toLowerCase();
-  if (!query) return true;
+  if (!query) {
+    return true;
+  }
 
   const category = helpCategories.find((item) => item.id === entry.categoryId);
   const terms = query.split(/\s+/).filter(Boolean);

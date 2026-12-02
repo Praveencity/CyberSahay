@@ -115,22 +115,39 @@ export function Workspace({ children, section }) {
   return (
     <main className="portal-shell">
       <aside className="portal-rail" data-open={menuOpen} onKeyDown={closeOnEscape}>
-        <button className="portal-rail-toggle" ref={menuButton} type="button"
-          aria-expanded={menuOpen} aria-controls="portal-navigation" onClick={() => setMenuOpen(!menuOpen)}>
-          <Menu size={19} aria-hidden="true" />{w("dashboardNavigation")}<ChevronDown size={17} aria-hidden="true" />
+        <button
+          className="portal-rail-toggle"
+          ref={menuButton}
+          type="button"
+          aria-expanded={menuOpen}
+          aria-controls="portal-navigation"
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          <Menu size={19} aria-hidden="true" />
+          {w("dashboardNavigation")}
+          <ChevronDown size={17} aria-hidden="true" />
         </button>
+
         <nav id="portal-navigation" aria-label={w("dashboardNavigation")}>
           {sections.map(([title, links]) => (
             <div className="portal-rail-group" key={title}>
               <p className="portal-rail-title">{w(title)}</p>
               {links.map(([key, href, Icon, titleKey]) => (
-                <Link key={key} aria-current={key === section ? "page" : undefined} href={href}
-                  onClick={() => setMenuOpen(false)}>
-                  <Icon size={18} aria-hidden="true" /><span>{w(titleKey || key)}</span>
+                <Link
+                  key={key}
+                  aria-current={key === section ? "page" : undefined}
+                  href={href}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <Icon size={18} aria-hidden="true" />
+                  <span>{w(titleKey || key)}</span>
                 </Link>
               ))}
               {title === "dashboardAccount" && (
-                <button type="button" onClick={logout}><LogOut size={18} aria-hidden="true" /><span>{w("logout")}</span></button>
+                <button type="button" onClick={logout}>
+                  <LogOut size={18} aria-hidden="true" />
+                  <span>{w("logout")}</span>
+                </button>
               )}
             </div>
           ))}

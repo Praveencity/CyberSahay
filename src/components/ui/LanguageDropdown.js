@@ -37,11 +37,15 @@ export default function LanguageDropdown({
     (restoreFocus = false) => {
       clearCloseTimer();
       setMenuState((prev) => {
-        if (prev === "closed") return prev;
+        if (prev === "closed") {
+          return prev;
+        }
         const reduced =
           typeof window !== "undefined" &&
           window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (reduced) return "closed";
+        if (reduced) {
+          return "closed";
+        }
         closeTimerRef.current = window.setTimeout(() => {
           closeTimerRef.current = null;
           setMenuState("closed");
@@ -56,7 +60,9 @@ export default function LanguageDropdown({
   );
 
   const openMenu = useCallback(() => {
-    if (disabled) return;
+    if (disabled) {
+      return;
+    }
     clearCloseTimer();
     setMenuState("open");
   }, [clearCloseTimer, disabled]);
@@ -64,7 +70,9 @@ export default function LanguageDropdown({
   useEffect(() => clearCloseTimer, [clearCloseTimer]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      return undefined;
+    }
 
     function handlePointerDown(event) {
       if (wrapRef.current && !wrapRef.current.contains(event.target)) {
@@ -94,10 +102,10 @@ export default function LanguageDropdown({
   // Focus the currently selected option smoothly when menu opens via keyboard.
   function focusMenuOption(index = -1) {
     requestAnimationFrame(() => {
-      const items = Array.from(
-        wrapRef.current?.querySelectorAll(".lang-option") || [],
-      );
-      if (!items.length) return;
+      const items = Array.from(wrapRef.current?.querySelectorAll(".lang-option") || []);
+      if (items.length === 0) {
+        return;
+      }
       if (index >= 0) {
         items[index]?.focus();
         return;
@@ -108,7 +116,9 @@ export default function LanguageDropdown({
   }
 
   function handleSelectMouseDown(event) {
-    if (disabled) return;
+    if (disabled) {
+      return;
+    }
     // Open our animated dropdown instead of the unstyled native OS popup on pointer click.
     event.preventDefault();
     selectRef.current?.focus();
@@ -120,15 +130,15 @@ export default function LanguageDropdown({
   }
 
   function handleSelectKeyDown(event) {
-    if (disabled) return;
+    if (disabled) {
+      return;
+    }
     if (event.key === "Enter" || event.key === " " || event.key === "ArrowDown") {
       event.preventDefault();
       if (!isOpen) {
         openMenu();
-        focusMenuOption();
-      } else {
-        focusMenuOption();
       }
+      focusMenuOption();
     } else if (event.key === "Escape" && isOpen) {
       event.preventDefault();
       event.stopPropagation();
@@ -137,10 +147,10 @@ export default function LanguageDropdown({
   }
 
   function handleMenuKeyDown(event) {
-    const items = Array.from(
-      wrapRef.current?.querySelectorAll(".lang-option") || [],
-    );
-    if (!items.length) return;
+    const items = Array.from(wrapRef.current?.querySelectorAll(".lang-option") || []);
+    if (items.length === 0) {
+      return;
+    }
     const currentIndex = items.indexOf(document.activeElement);
 
     if (event.key === "Escape") {

@@ -10,7 +10,9 @@ import { NOT_APPLICABLE, SKIPPED, UNKNOWN } from "@/lib/complaints/workflow";
 // to create a new complaint draft and attach the first evidence file together.
 export async function POST(request) {
   const originError = invalidComplaintOrigin(request);
-  if (originError) return originError;
+  if (originError) {
+    return originError;
+  }
   const user = await current();
   if (!user) {
     return Response.json(
@@ -73,8 +75,12 @@ export async function POST(request) {
   const incident = fromChat
     ? await assistanceTurn(blank, description, [], new Date(), true)
     : {
-        category: fallbackIncidentCategory(description), status: "DRAFT_READY",
-        answers: { description, _reportedAt: new Date().toISOString() },
+        category: fallbackIncidentCategory(description),
+        status: "DRAFT_READY",
+        answers: {
+          description,
+          _reportedAt: new Date().toISOString(),
+        },
       };
   const complaint = await db.complaint.create({
     data: {

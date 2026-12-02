@@ -81,7 +81,10 @@ export function ExampleDocument({ lang, children, className }) {
         <small>{w("assemblyDetailsLabel")}</small>
         <dl>
           {exampleFields(lang).map(([key, title, value]) => (
-            <div key={key}><dt>{title}</dt><dd>{value}</dd></div>
+            <div key={key}>
+              <dt>{title}</dt>
+              <dd>{value}</dd>
+            </div>
           ))}
         </dl>
       </div>
@@ -110,7 +113,9 @@ export default function StoryShowcase({ lang }) {
       targetTop = trigger.start + (trigger.end - trigger.start) * progress;
     } else {
       const section = document.querySelector(".home-demo-section");
-      if (!section) return;
+      if (!section) {
+        return;
+      }
       const rect = section.getBoundingClientRect();
       const start = rect.top + window.scrollY - window.innerHeight * 0.78;
       const end = rect.bottom + window.scrollY - window.innerHeight * 0.85;
@@ -152,10 +157,25 @@ export default function StoryShowcase({ lang }) {
                 <h3 className="story-pane-label"><Check size={16} aria-hidden="true" />{w("incidentWorkspaceSummary")}</h3>
                 <dl>
                   {fields.map(([key, title, value]) => (
-                    <div key={key}><dt>{title}</dt><dd><span data-target-token={key}>{value}</span></dd></div>
+                    <div key={key}>
+                      <dt>{title}</dt>
+                      <dd>
+                        <span data-target-token={key}>{value}</span>
+                      </dd>
+                    </div>
                   ))}
-                  <div><dt>{w("category")}</dt><dd><span className="story-category">{label("payment", lang)}</span></dd></div>
-                  <div><dt>{w("assemblyEvidenceLabel")}</dt><dd><span className="story-evidence">{w("storyReceipt")}</span></dd></div>
+                  <div>
+                    <dt>{w("category")}</dt>
+                    <dd>
+                      <span className="story-category">{label("payment", lang)}</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{w("assemblyEvidenceLabel")}</dt>
+                    <dd>
+                      <span className="story-evidence">{w("storyReceipt")}</span>
+                    </dd>
+                  </div>
                 </dl>
               </div>
 
@@ -191,7 +211,11 @@ export default function StoryShowcase({ lang }) {
             </div>
 
             <div className="story-flight-layer" aria-hidden="true">
-              {fields.map(([key, , value]) => <span className="story-flight-chip" data-flight-token={key} key={key}>{value}</span>)}
+              {fields.map(([key, , value]) => (
+                <span className="story-flight-chip" data-flight-token={key} key={key}>
+                  {value}
+                </span>
+              ))}
             </div>
           </div>
         </div>

@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { current, validLanguage } from "@/lib/auth";
 import { guides } from "@/config/awareness";
+import { invalidRequestOrigin } from "@/lib/origin";
 
 // GET & PUT /api/editor — Used by the Guide Editor page (EDITOR role) to load and publish safety notes.
 function noteKey(topic, lang) {
@@ -45,6 +46,11 @@ export async function GET(request) {
 }
 
 export async function PUT(request) {
+  const originError = invalidRequestOrigin(request);
+  if (originError) {
+    return originError;
+  }
+
   const user = await current();
   if (!user) {
     return Response.json(

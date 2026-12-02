@@ -29,10 +29,17 @@ function StatusBadge({ complaint, w }) {
 
 function UpdatedDate({ complaint, lang, w }) {
   const date = new Date(complaint.updatedAt);
+  const formattedDate = date.toLocaleDateString(lang, {
+    dateStyle: "medium",
+    timeZone: "Asia/Kolkata",
+  });
+
   return (
     <div>
       <dt>{w("dashboardUpdated")}</dt>
-      <dd><time dateTime={date.toISOString()}>{date.toLocaleDateString(lang, { dateStyle: "medium", timeZone: "Asia/Kolkata" })}</time></dd>
+      <dd>
+        <time dateTime={date.toISOString()}>{formattedDate}</time>
+      </dd>
     </div>
   );
 }
@@ -44,16 +51,26 @@ function FirstComplaint({ w }) {
       <p>{w("dashboardFirstIntro")}</p>
       <ol role="list">
         {firstSteps.map(([Icon, title]) => (
-          <li key={title}><Icon size={19} aria-hidden="true" />{w(title)}</li>
+          <li key={title}>
+            <Icon size={19} aria-hidden="true" />
+            {w(title)}
+          </li>
         ))}
       </ol>
-      <Link className="portal-primary" href="/assistant">{w("dashboardFirstStart")}<ArrowRight size={17} aria-hidden="true" /></Link>
+      <Link className="portal-primary" href="/assistant">
+        {w("dashboardFirstStart")}
+        <ArrowRight size={17} aria-hidden="true" />
+      </Link>
     </section>
   );
 }
 
 function ResumeComplaint({ complaint, w, lang }) {
   const id = encodeURIComponent(complaint.id);
+  const missingLabels = new Intl.ListFormat(lang).format(
+    complaint.importantMissing.map((field) => label(field, lang))
+  );
+
   return (
     <section className="dashboard-resume" aria-labelledby="dashboard-resume-title">
       <div>
@@ -61,20 +78,30 @@ function ResumeComplaint({ complaint, w, lang }) {
         <h3>{label(complaint.category, lang)}</h3>
         <div className="dashboard-resume-meta">
           <StatusBadge complaint={complaint} w={w} />
-          <dl className="dashboard-details"><UpdatedDate complaint={complaint} lang={lang} w={w} /></dl>
+          <dl className="dashboard-details">
+            <UpdatedDate complaint={complaint} lang={lang} w={w} />
+          </dl>
         </div>
         {complaint.importantMissing.length > 0 && (
           <dl className="dashboard-details dashboard-missing">
             <div>
               <dt>{w("importantMissing")}</dt>
-              <dd>{new Intl.ListFormat(lang).format(complaint.importantMissing.map((field) => label(field, lang)))}</dd>
+              <dd>{missingLabels}</dd>
             </div>
           </dl>
         )}
       </div>
+
       <div className="portal-actions">
-        <Link className="portal-primary" href={"/assistant?id=" + id}>{w("dashboardContinue")}<ArrowRight size={17} aria-hidden="true" /></Link>
-        {complaint.ready && <Link className="portal-secondary" href={"/complaints/" + id}>{w("dashboardReview")}</Link>}
+        <Link className="portal-primary" href={`/assistant?id=${id}`}>
+          {w("dashboardContinue")}
+          <ArrowRight size={17} aria-hidden="true" />
+        </Link>
+        {complaint.ready && (
+          <Link className="portal-secondary" href={`/complaints/${id}`}>
+            {w("dashboardReview")}
+          </Link>
+        )}
       </div>
     </section>
   );
@@ -130,8 +157,13 @@ function ReportingGuidance({ w }) {
         <p>{w("dashboardReportingBody")}</p>
         <p>{w("dashboardReportingBank")}</p>
         <div className="portal-actions">
-          <a href={nationalCybercrimePortal} target="_blank" rel="noopener noreferrer">{w("homeOfficial")}</a>
-          <a href={`tel:${financialFraudHelpline}`}><PhoneCall size={16} aria-hidden="true" />{w("homeCall")} {financialFraudHelpline}</a>
+          <a href={nationalCybercrimePortal} target="_blank" rel="noopener noreferrer">
+            {w("homeOfficial")}
+          </a>
+          <a href={`tel:${financialFraudHelpline}`}>
+            <PhoneCall size={16} aria-hidden="true" />
+            {w("homeCall")} {financialFraudHelpline}
+          </a>
         </div>
       </div>
     </section>
@@ -178,8 +210,13 @@ export default function ComplaintDashboard() {
             <div className="portal-stats">
               {summaryCards.map(([key, title, Icon, href]) => (
                 <Link key={key} data-stat={key} href={href}>
-                  <span className="portal-stat-icon"><Icon size={19} aria-hidden="true" /></span>
-                  <span className="dashboard-stat-copy"><span>{w(title)}</span><strong>{new Intl.NumberFormat(lang).format(data.stats[key])}</strong></span>
+                  <span className="portal-stat-icon">
+                    <Icon size={19} aria-hidden="true" />
+                  </span>
+                  <span className="dashboard-stat-copy">
+                    <span>{w(title)}</span>
+                    <strong>{new Intl.NumberFormat(lang).format(data.stats[key])}</strong>
+                  </span>
                   <ArrowRight size={16} aria-hidden="true" />
                 </Link>
               ))}

@@ -3,13 +3,21 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download, FileImage, FileVideo, FolderOpen, LockKeyhole, Paperclip, Trash2, Upload } from "lucide-react";
+import {
+  Download,
+  FileImage,
+  FileVideo,
+  FolderOpen,
+  LockKeyhole,
+  Paperclip,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { Notice, Workspace } from "@/components/ui/PortalUI";
 import { evidenceAccept, maxEvidenceBytes, maxEvidenceFiles } from "@/config/evidence";
-import { api } from "@/lib/api";
 import { useResource } from "@/hooks/useResource";
 import { useText } from "@/hooks/useText";
-import { Notice, Workspace } from "../ui/PortalUI";
-
+import { api } from "@/lib/api";
 import { handleImagePaste, PendingAttachment } from "./PendingAttachment";
 
 // Evidence upload & management screen.
@@ -138,11 +146,22 @@ export default function EvidenceManager({ id }) {
           <h1>{w(id ? "manageEvidence" : "evidenceReport")}</h1>
           <p>{w(id ? "evidenceExisting" : "evidenceIntro")}</p>
         </div>
-        {id && <Link className="portal-secondary" href={complaintPath + "/preview"}>{w("preview")}</Link>}
+        {id && (
+          <Link className="portal-secondary" href={`${complaintPath}/preview`}>
+            {w("preview")}
+          </Link>
+        )}
       </header>
 
-      <Notice error={resource.error || error} onRetry={resource.error || conflict ? retry : undefined} />
-      {status && <p className="evidence-status" role="status">{w(status)}</p>}
+      <Notice
+        error={resource.error || error}
+        onRetry={resource.error || conflict ? retry : undefined}
+      />
+      {status && (
+        <p className="evidence-status" role="status">
+          {w(status)}
+        </p>
+      )}
       {id && !resource.data && !resource.error && <p role="status">{w("loading")}</p>}
       {full && <p role="status">{w("A complaint can have up to 5 evidence files.")}</p>}
 
@@ -169,7 +188,9 @@ export default function EvidenceManager({ id }) {
               onDrop={(event) => {
                 event.preventDefault();
                 setDragging(false);
-                if (busy || full) return;
+                if (busy || full) {
+                  return;
+                }
 
                 const dropped = event.dataTransfer.files;
                 if (dropped.length !== 1) {
@@ -218,7 +239,10 @@ export default function EvidenceManager({ id }) {
           </div>
         </form>
         <aside className="evidence-guide">
-          <h2><LockKeyhole size={20} aria-hidden="true" />{w("beforeUpload")}</h2>
+          <h2>
+            <LockKeyhole size={20} aria-hidden="true" />
+            {w("beforeUpload")}
+          </h2>
           <p id="evidence-formats">{w("evidenceFormats")}</p>
           <p>{w("evidencePrivacy")}</p>
         </aside>
@@ -246,11 +270,18 @@ export default function EvidenceManager({ id }) {
                   </div>
                   {file.note && <p className="evidence-note">{file.note}</p>}
                   <div className="portal-actions">
-                    <a className="portal-secondary" href={url + "/" + file.id}>
-                      <Download size={16} aria-hidden="true" />{w("evidenceDownload")}
+                    <a className="portal-secondary" href={`${url}/${file.id}`}>
+                      <Download size={16} aria-hidden="true" />
+                      {w("evidenceDownload")}
                     </a>
-                    <button type="button" className="portal-danger" disabled={busy || conflict} onClick={() => remove(file)}>
-                      <Trash2 size={16} aria-hidden="true" />{w("evidenceRemove")}
+                    <button
+                      type="button"
+                      className="portal-danger"
+                      disabled={busy || conflict}
+                      onClick={() => remove(file)}
+                    >
+                      <Trash2 size={16} aria-hidden="true" />
+                      {w("evidenceRemove")}
                     </button>
                   </div>
                 </li>

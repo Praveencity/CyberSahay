@@ -17,68 +17,157 @@
 }
 
 @keyframes enter-content {
-  from { opacity: .48; transform: translateY(1rem); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: .48;
+    transform: translateY(1rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes fade-in {
-  from { opacity: .01; }
-  to { opacity: 1; }
+  from {
+    opacity: .01;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes fade-up {
-  from { opacity: .01; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: .01;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes slide-left {
-  from { opacity: .01; transform: translateX(-18px); }
-  to { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: .01;
+    transform: translateX(-18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 @keyframes slide-right {
-  from { opacity: .01; transform: translateX(18px); }
-  to { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: .01;
+    transform: translateX(18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 @keyframes scale-in {
-  from { opacity: .01; transform: scale(.97); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: .01;
+    transform: scale(.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 @keyframes mask-up {
-  from { opacity: .01; transform: translateY(105%); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: .01;
+    transform: translateY(105%);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes clip-reveal-vertical {
-  from { opacity: .01; clip-path: inset(0 0 18% 0 round 10px); transform: scale(1.025); }
-  to { opacity: 1; clip-path: inset(0 0 0 0 round 10px); transform: scale(1); }
+  from {
+    opacity: .01;
+    clip-path: inset(0 0 18% 0 round 10px);
+    transform: scale(1.025);
+  }
+
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round 10px);
+    transform: scale(1);
+  }
 }
 
 @keyframes clip-reveal-horizontal {
-  from { opacity: .01; clip-path: inset(0 16% 0 0 round 8px); transform: translateX(-8px); }
-  to { opacity: 1; clip-path: inset(0 0 0 0 round 8px); transform: translateX(0); }
+  from {
+    opacity: .01;
+    clip-path: inset(0 16% 0 0 round 8px);
+    transform: translateX(-8px);
+  }
+
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round 8px);
+    transform: translateX(0);
+  }
 }
 
 @keyframes draw-line {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
 }
 
 @keyframes shimmer-sweep {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 @keyframes settle-icon {
-  from { opacity: .55; transform: scale(.86); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: .55;
+    transform: scale(.86);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 @keyframes drawer-drop {
-  from { opacity: .01; transform: translateY(-6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: .01;
+    transform: translateY(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* Masked heading wrapper remains safely visible when animations are disabled. */
@@ -86,6 +175,7 @@
   display: block;
   overflow: hidden;
 }
+
 .reveal-mask > span {
   display: block;
   padding-bottom: .12em;
@@ -94,7 +184,10 @@
 
 @media (prefers-reduced-motion: no-preference) {
   /* Initial page / editorial heading animation */
-  .library-hero, .guide-heading, .reading > h1, .editorial > h1 {
+  .library-hero,
+  .guide-heading,
+  .reading > h1,
+  .editorial > h1 {
     animation: enter-content var(--motion-enter) var(--motion-ease) backwards;
   }
 
@@ -102,23 +195,29 @@
   [data-reveal-ready="true"] [data-scroll-reveal]:not([data-revealed]) {
     opacity: 0;
   }
+
   [data-reveal-ready="true"] [data-scroll-reveal="fade"]:not([data-revealed]) {
     transform: translateY(12px);
   }
+
   [data-reveal-ready="true"] [data-scroll-reveal="slide-left"]:not([data-revealed]) {
     transform: translateX(-18px);
   }
+
   [data-reveal-ready="true"] [data-scroll-reveal="slide-right"]:not([data-revealed]) {
     transform: translateX(18px);
   }
+
   [data-reveal-ready="true"] [data-scroll-reveal="mask"]:not([data-revealed]) > span {
     opacity: 0;
     transform: translateY(105%);
   }
+
   [data-reveal-ready="true"] [data-scroll-reveal="clip-y"]:not([data-revealed]) {
     clip-path: inset(0 0 18% 0 round 10px);
     transform: scale(1.025);
   }
+
   [data-reveal-ready="true"] [data-scroll-reveal="clip-x"]:not([data-revealed]) {
     clip-path: inset(0 16% 0 0 round 8px);
     transform: translateX(-8px);
@@ -127,22 +226,28 @@
   [data-scroll-reveal][data-revealed] {
     animation: fade-up var(--motion-section) var(--ease-out) both;
   }
+
   [data-scroll-reveal="slide-left"][data-revealed] {
     animation: slide-left var(--motion-section) var(--ease-out) both;
   }
+
   [data-scroll-reveal="slide-right"][data-revealed] {
     animation: slide-right var(--motion-section) var(--ease-out) both;
   }
+
   [data-scroll-reveal="mask"][data-revealed] {
     animation: none;
     opacity: 1;
   }
+
   [data-scroll-reveal="mask"][data-revealed] > span {
     animation: mask-up var(--motion-mask) var(--ease-out) both;
   }
+
   [data-scroll-reveal="clip-y"][data-revealed] {
     animation: clip-reveal-vertical var(--motion-mask) var(--ease-out) both;
   }
+
   [data-scroll-reveal="clip-x"][data-revealed] {
     animation: clip-reveal-horizontal var(--motion-mask) var(--ease-out) both;
   }
@@ -152,86 +257,171 @@
     opacity: 0;
     transform: translateY(12px);
   }
+
   [data-stagger][data-revealed] > * {
     animation: fade-up var(--motion-section) var(--ease-out) both;
   }
-  [data-stagger][data-revealed] > *:nth-child(1) { animation-delay: 0ms; }
-  [data-stagger][data-revealed] > *:nth-child(2) { animation-delay: calc(var(--motion-stagger) * 1); }
-  [data-stagger][data-revealed] > *:nth-child(3) { animation-delay: calc(var(--motion-stagger) * 2); }
-  [data-stagger][data-revealed] > *:nth-child(4) { animation-delay: calc(var(--motion-stagger) * 3); }
-  [data-stagger][data-revealed] > *:nth-child(5) { animation-delay: calc(var(--motion-stagger) * 4); }
-  [data-stagger][data-revealed] > *:nth-child(n+6) { animation-delay: calc(var(--motion-stagger) * 5); }
+
+  [data-stagger][data-revealed] > *:nth-child(1) {
+    animation-delay: 0ms;
+  }
+
+  [data-stagger][data-revealed] > *:nth-child(2) {
+    animation-delay: calc(var(--motion-stagger) * 1);
+  }
+
+  [data-stagger][data-revealed] > *:nth-child(3) {
+    animation-delay: calc(var(--motion-stagger) * 2);
+  }
+
+  [data-stagger][data-revealed] > *:nth-child(4) {
+    animation-delay: calc(var(--motion-stagger) * 3);
+  }
+
+  [data-stagger][data-revealed] > *:nth-child(5) {
+    animation-delay: calc(var(--motion-stagger) * 4);
+  }
+
+  [data-stagger][data-revealed] > *:nth-child(n+6) {
+    animation-delay: calc(var(--motion-stagger) * 5);
+  }
 
   /* Interactive controls */
-  .btn, .library-filters a, .library-views a, .guide-save,
-  .mast nav a, .mast .join-nav, .mast .mast-account, .mast-toggle, .lang select,
-  .foot a, .foot-top, .guide-checklist label,
-  .guide-search-field :is(input, button), .awareness-topic {
-    transition: background-color var(--motion-card) var(--ease-out),
+  .btn,
+  .library-filters a,
+  .library-views a,
+  .guide-save,
+  .mast nav a,
+  .mast .join-nav,
+  .mast .mast-account,
+  .mast-toggle,
+  .lang select,
+  .foot a,
+  .foot-top,
+  .guide-checklist label,
+  .guide-search-field :is(input, button),
+  .awareness-topic {
+    transition:
+      background-color var(--motion-card) var(--ease-out),
       border-color var(--motion-card) var(--ease-out),
       color var(--motion-card) var(--ease-out),
       box-shadow var(--motion-card) var(--ease-out),
       transform var(--motion-card) var(--ease-out);
   }
-  .btn:hover:not(:disabled) { transform: translateY(-1px); }
-  .btn:active:not(:disabled) { transform: scale(.99); }
-  .btn svg { transition: transform var(--motion-btn) var(--ease-out); }
-  .home-start:hover svg, .home-text-link:hover svg { transform: translateX(3px); }
-  .mast-account svg, .foot-top svg { transition: transform var(--motion-btn) var(--ease-out); }
-  .foot-top:hover svg { transform: translateY(-2px); }
+
+  .btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(.99);
+  }
+
+  .btn svg {
+    transition: transform var(--motion-btn) var(--ease-out);
+  }
+
+  .home-start:hover svg, .home-text-link:hover svg {
+    transform: translateX(3px);
+  }
+
+  .mast-account svg, .foot-top svg {
+    transition: transform var(--motion-btn) var(--ease-out);
+  }
+
+  .foot-top:hover svg {
+    transform: translateY(-2px);
+  }
 
   /* Link animated underline flourish */
-  .foot-column a, .foot-legal-row nav a, .home-text-link {
+  .foot-column a,
+  .foot-legal-row nav a,
+  .home-text-link {
     text-underline-offset: .26em;
     transition: color var(--motion-nav) var(--ease-out), text-underline-offset var(--motion-nav) var(--ease-out);
   }
-  .foot-column a:hover, .foot-legal-row nav a:hover, .home-text-link:hover {
+
+  .foot-column a:hover,
+  .foot-legal-row nav a:hover,
+  .home-text-link:hover {
     text-underline-offset: .34em;
   }
 
   /* Bookmark & checklist feedback */
-  .guide-save[aria-pressed="true"] svg, .guide-checklist [data-complete="true"] svg {
+  .guide-save[aria-pressed="true"] svg,
+  .guide-checklist [data-complete="true"] svg {
     animation: settle-icon 200ms var(--ease-standard);
   }
+
   .checklist-progress span {
     transition: inline-size 220ms var(--ease-standard);
   }
 }
 
 @keyframes lang-label-swap {
-  from { opacity: 0; transform: translateY(3px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes lang-menu-in {
-  from { opacity: 0; transform: translateY(-5px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 @keyframes lang-menu-out {
-  from { opacity: 1; transform: translateY(0) scale(1); }
-  to { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
 }
 
 @keyframes lang-text-in {
-  from { opacity: 0; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .lang-display-text {
     animation: lang-label-swap 180ms var(--ease-out) both;
   }
+
   .lang-menu[data-state="open"] {
     animation: lang-menu-in 180ms var(--ease-out) both;
   }
+
   .lang-menu[data-state="closing"] {
     animation: lang-menu-out 140ms ease-in both;
   }
 
   /* Scoped language transitions: fade & softly translate only translated copy and labels
-     while preserving nav structure, CyberSahay logos, gradients, illustrations, icons,
-     form inputs, sidebars, user chat messages and GSAP showcase choreography. */
+   while preserving nav structure, CyberSahay logos, gradients, illustrations, icons,
+   form inputs, sidebars, user chat messages and GSAP showcase choreography. */
   html[data-lang-phase="out"] :is(
     .mast nav > a,
     .mast .join-nav,
@@ -351,13 +541,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lang-display-text,
-  .lang-menu {
+  .lang-display-text, .lang-menu {
     animation: none !important;
   }
+
   .lang-chevron {
     transition: none !important;
   }
+
   [data-parallax] {
     transform: none !important;
   }

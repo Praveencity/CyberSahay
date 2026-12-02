@@ -13,13 +13,13 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import FeedSharing from "../feed/FeedSharing";
-import { LanguageSelect, Notice, Workspace } from "../ui/PortalUI";
-import { useText } from "@/hooks/useText";
+import FeedSharing from "@/components/feed/FeedSharing";
+import { LanguageSelect, Notice, Workspace } from "@/components/ui/PortalUI";
 import { useResource } from "@/hooks/useResource";
+import { useText } from "@/hooks/useText";
 import { api } from "@/lib/api";
-import { formatComplaintText } from "@/lib/complaints/document";
 import { assistanceView, documentLanguageFor } from "@/lib/complaints/assistance";
+import { formatComplaintText } from "@/lib/complaints/document";
 import { words } from "@/locales/portal";
 import ComplaintConflictCheck from "./ComplaintConflictCheck";
 import ComplaintEditForm from "./ComplaintEditForm";
@@ -80,11 +80,23 @@ export default function ComplaintReview({ id, preview = false, initialEdit = fal
     }
   }
 
-  function handleSaveForm({ category, relatedCategories, answers, narrative, regenerateNarrative, confirmCategory }) {
-    saveUpdate({ category, relatedCategories, answers, confirmCategory,
+  function handleSaveForm({
+    category,
+    relatedCategories,
+    answers,
+    narrative,
+    regenerateNarrative,
+    confirmCategory,
+  }) {
+    const payload = {
+      category,
+      relatedCategories,
+      answers,
+      confirmCategory,
       ...(narrative !== undefined && { narrative }),
       ...(regenerateNarrative && { regenerateNarrative: true }),
-    }, true);
+    };
+    saveUpdate(payload, true);
   }
 
   async function reloadDraft() {
@@ -274,11 +286,21 @@ export default function ComplaintReview({ id, preview = false, initialEdit = fal
           />
 
           {view.ready && <Draft c={complaint} files={files} />}
-          {view.ready && <label className="portal-field">
-            <span><input type="checkbox" checked={Boolean(view.state.reviewed)} disabled={busy || conflict}
-              onChange={(e) => saveUpdate({ workspace: { type: "review", reviewed: e.target.checked } })} />
-              {" "}{w("reviewedByYou")}</span>
-          </label>}
+          {view.ready && (
+            <label className="portal-field">
+              <span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(view.state.reviewed)}
+                  disabled={busy || conflict}
+                  onChange={(e) =>
+                    saveUpdate({ workspace: { type: "review", reviewed: e.target.checked } })
+                  }
+                />{" "}
+                {w("reviewedByYou")}
+              </span>
+            </label>
+          )}
 
           {!preview && (
             <FeedSharing
@@ -299,8 +321,14 @@ export default function ComplaintReview({ id, preview = false, initialEdit = fal
             w={w}
           />
 
-          <SubmissionGuide complaint={complaint} files={files} t={t} w={w}
-            disabled={busy || conflict} onReport={(workspace) => saveUpdate({ workspace })} />
+          <SubmissionGuide
+            complaint={complaint}
+            files={files}
+            t={t}
+            w={w}
+            disabled={busy || conflict}
+            onReport={(workspace) => saveUpdate({ workspace })}
+          />
         </>
       )}
 

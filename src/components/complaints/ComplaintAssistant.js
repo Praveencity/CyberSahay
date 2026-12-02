@@ -3,425 +3,641 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { History, PanelRightClose, PanelRightOpen, ShieldAlert, X } from "lucide-react";
+import { useScopedLanguageTransition } from "@/components/layout/LanguageProvider";
+import { Notice } from "@/components/ui/PortalUI";
 import { evidenceFilename } from "@/config/evidence";
 import { starters } from "@/config/starters";
 import { useResource } from "@/hooks/useResource";
-import { api } from "@/lib/api";
-import { sensitive, isRequired, label, NOT_APPLICABLE } from "@/lib/complaints/workflow";
-import { useScopedLanguageTransition } from "@/components/layout/LanguageProvider";
 import { useText } from "@/hooks/useText";
+import { api } from "@/lib/api";
+import { assistanceView, hasFact } from "@/lib/complaints/assistance";
+import { isRequired, label, NOT_APPLICABLE, sensitive } from "@/lib/complaints/workflow";
+import { words } from "@/locales/portal";
 import ChatHistory from "./ChatHistory";
 import ChatInput from "./ChatInput";
 import ChatMessages from "./ChatMessages";
 import ComplaintPreviewDialog from "./ComplaintPreviewDialog";
 import IncidentPanel from "./IncidentPanel";
 import SubmissionGuide from "./SubmissionGuide";
-import { hasFact, assistanceView } from "@/lib/complaints/assistance";
-import { words } from "@/locales/portal";
-import { Notice } from "../ui/PortalUI";
 import "./assistant.css";
+
+function checkDraftHasTurn(result, attempt) {
+  if (!attempt || result.complaint.version <= attempt.version) {
+    return false;
+  }
+
+  const newMessages = result.complaint.messages?.slice(attempt.messageCount) || [];
+  const messageSaved =
+    !attempt.text ||
+    (newMessages[0]?.role === "user" &&
+      newMessages[0].text === attempt.text &&
+      newMessages[1]?.role === "assistant");
+
+  const fileSaved =
+    !attempt.attachment ||
+    result.files?.some(
+      (file) =>
+        !attempt.fileIds.includes(file.id) &&
+        file.name === evidenceFilename(attempt.attachment.name) &&
+        file.size === attempt.attachment.size
+    );
+
+  return messageSaved && fileSaved;
+}
 
 export default function ComplaintAssistant({ initialId, initialStarter, suggestedStarter }) {
   const router = useRouter();
   const { t: translate, lang } = useText();
   const { scopedPhase, runScopedTransition } = useScopedLanguageTransition();
-  const list = useResource("/api/complaints?stats=0&titles=1");
-  const existing = useResource(
-    initialId ? "/api/complaints/" + encodeURIComponent(initialId) : null,
+
+  const complaintList = useResource("/api/complaints?stats=0&titles=1");
+  const existingComplaint = useResource(
+    initialId ? "/api/complaints/" + encodeURIComponent(initialId) : null
   );
 
   const [typedText, setTypedText] = useState(null);
   const [starter, setStarter] = useState(initialStarter);
-  const [busy, setBusy] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState("");
-  const [conflict, setConflict] = useState(false);
-  const [started, setStarted] = useState(false);
-  const [pending, setPending] = useState(null);
-  const [failed, setFailed] = useState(null);
+  const [hasConflict, setHasConflict] = useState(false);
+  const [hasStarted, setHasStarted] = useState(false);
+  const [pendingMessage, setPendingMessage] = useState(null);
+  const [failedAttempt, setFailedAttempt] = useState(null);
   const [attachment, setAttachment] = useState(null);
-  const [tab, setTab] = useState("overview");
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [reportingOpen, setReportingOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState("overview");
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [isReportingOpen, setIsReportingOpen] = useState(false);
 
-  const detailsDialog = useRef(null);
-  const reportingDialog = useRef(null);
-  const historyDialog = useRef(null);
-  const previewDialog = useRef(null);
+  const detailsDialogRef = useRef(null);
+  const reportingDialogRef = useRef(null);
+  const historyDialogRef = useRef(null);
+  const previewDialogRef = useRef(null);
   const composerRef = useRef(null);
   const incidentPanelRef = useRef(null);
-  const sending = useRef(false);
-  const lastAttempt = useRef(null);
+  const isSendingRef = useRef(false);
+  const lastAttemptRef = useRef(null);
 
-  const currentComplaint = existing.data?.complaint || null;
-  const files = existing.data?.files ?? [];
+  const currentComplaint = existingComplaint.data?.complaint || null;
+  const files = existingComplaint.data?.files ?? [];
   const answers = currentComplaint?.answers || {};
   const language = currentComplaint?.language || lang;
   const w = (key) => words(key, language);
   const t = (en, hi, pa) => translate(en, hi, pa, language);
+
   const view = currentComplaint ? assistanceView(currentComplaint, files) : null;
-  const urgent = view?.actions.filter(({ priority, completed }) => priority === "urgent" && !completed) || [];
+  const urgentActions =
+    view?.actions.filter(({ priority, completed }) => priority === "urgent" && !completed) || [];
   const lastReply = currentComplaint?.messages?.at(-1);
-  const matchingReply = lastReply?.role === "assistant" && lastReply.language === language;
+  const hasMatchingReply = lastReply?.role === "assistant" && lastReply.language === language;
+
   const text = typedText ?? (starter ? w(starter) : "");
-  const loadingDraft = Boolean(initialId && !currentComplaint);
-  const starting = !loadingDraft && !started && !pending && !currentComplaint?.messages?.length && !answers.description;
-  const locked = busy || conflict || loadingDraft;
+  const isLoadingDraft = Boolean(initialId && !currentComplaint);
+  const isStarting =
+    !isLoadingDraft &&
+    !hasStarted &&
+    !pendingMessage &&
+    !currentComplaint?.messages?.length &&
+    !answers.description;
+  const isLocked = isBusy || hasConflict || isLoadingDraft;
   const canChooseStarter = !text.trim() || starters.some(({ prompt }) => text === w(prompt));
 
   const draftKey = currentComplaint?.id || "new";
   const [panelPreference, setPanelPreference] = useState({ key: draftKey, open: null });
-  const hasUsefulIncidentInfo = Boolean(
-    currentComplaint && view && (
-      view.ready ||
-      hasFact(answers.description) ||
-      currentComplaint.category !== "other" ||
-      view.related.length > 0 ||
-      view.confirmed.length > 0 ||
-      view.conflicts.length > 0 ||
-      view.state.categoryConfirmed ||
-      view.actions.length > 0 ||
-      files.length > 0 ||
-      (view.state.timeline?.length > 0) ||
-      (view.state.pending?.length > 0)
-    ),
-  );
-  const panelOpen = (panelPreference.key === draftKey ? panelPreference.open : null) ?? hasUsefulIncidentInfo;
 
-  function openReporting() {
-    setReportingOpen(true);
-    reportingDialog.current?.showModal();
+  const hasUsefulIncidentInfo = Boolean(
+    currentComplaint &&
+      view &&
+      (view.ready ||
+        hasFact(answers.description) ||
+        currentComplaint.category !== "other" ||
+        view.related.length > 0 ||
+        view.confirmed.length > 0 ||
+        view.conflicts.length > 0 ||
+        view.state.categoryConfirmed ||
+        view.actions.length > 0 ||
+        files.length > 0 ||
+        view.state.timeline?.length > 0 ||
+        view.state.pending?.length > 0)
+  );
+  const savedPreference = panelPreference.key === draftKey ? panelPreference.open : null;
+  const isPanelOpen = savedPreference ?? hasUsefulIncidentInfo;
+
+  function openReportingGuide() {
+    setIsReportingOpen(true);
+    reportingDialogRef.current?.showModal();
   }
 
-  function openDetails(nextTab = tab) {
-    setTab(nextTab);
+  function openDetailsPanel(nextTab = activeTab) {
+    setActiveTab(nextTab);
     if (window.matchMedia("(min-width: 1024px)").matches) {
       setPanelPreference({ key: draftKey, open: true });
-      requestAnimationFrame(() => incidentPanelRef.current?.querySelector('[aria-selected="true"]')?.focus());
+      requestAnimationFrame(() => {
+        incidentPanelRef.current?.querySelector('[aria-selected="true"]')?.focus();
+      });
       return;
     }
-    setDetailsOpen(true);
-    detailsDialog.current?.showModal();
+
+    setIsDetailsOpen(true);
+    detailsDialogRef.current?.showModal();
   }
 
-  function toggleDetails() {
+  function handleToggleDetails() {
     if (window.matchMedia("(min-width: 1024px)").matches) {
-      const nextOpen = !panelOpen;
+      const nextOpen = !isPanelOpen;
       setPanelPreference({ key: draftKey, open: nextOpen });
       if (nextOpen) {
-        requestAnimationFrame(() => incidentPanelRef.current?.querySelector('[aria-selected="true"]')?.focus());
+        requestAnimationFrame(() => {
+          incidentPanelRef.current?.querySelector('[aria-selected="true"]')?.focus();
+        });
       }
       return;
     }
-    setDetailsOpen(true);
-    detailsDialog.current?.showModal();
+
+    setIsDetailsOpen(true);
+    detailsDialogRef.current?.showModal();
   }
 
-  function openPreview() {
-    detailsDialog.current?.close();
-    setPreviewOpen(true);
-    previewDialog.current?.showModal();
+  function openPreviewDialog() {
+    detailsDialogRef.current?.close();
+    setIsPreviewOpen(true);
+    previewDialogRef.current?.showModal();
   }
 
-  function rememberDraft(id) {
+  function rememberDraftInUrl(complaintId) {
     // Keep this composer mounted while giving a browser reload an incident to resume.
-    window.history.replaceState(null, "", "/assistant?id=" + encodeURIComponent(id));
+    window.history.replaceState(null, "", "/assistant?id=" + encodeURIComponent(complaintId));
   }
 
   function updateStoredComplaint(complaint, updatedFiles) {
-    existing.setData((prev) => ({
+    existingComplaint.setData((prev) => ({
       complaint,
       files: updatedFiles ?? prev?.files ?? [],
     }));
   }
 
-  function finishSend() {
-    lastAttempt.current = null;
+  function resetComposerAfterSend() {
+    lastAttemptRef.current = null;
     setTypedText("");
     setAttachment(null);
-    setFailed(null);
+    setFailedAttempt(null);
     setError("");
-    setConflict(false);
+    setHasConflict(false);
   }
 
-  function draftHasTurn(result, attempt) {
-    if (!attempt || result.complaint.version <= attempt.version) return false;
-    const messages = result.complaint.messages?.slice(attempt.messageCount) || [];
-    const messageSaved = !attempt.text ||
-      (messages[0]?.role === "user" && messages[0].text === attempt.text && messages[1]?.role === "assistant");
-    const fileSaved = !attempt.attachment || result.files?.some((file) =>
-      !attempt.fileIds.includes(file.id) && file.name === evidenceFilename(attempt.attachment.name) && file.size === attempt.attachment.size,
-    );
-    return messageSaved && fileSaved;
-  }
-
-  async function send(value, { attachment: file = null } = {}) {
+  async function handleSend(value, { attachment: file = null } = {}) {
     const answer = value.trim();
-    if (sending.current || locked || (!file && !answer)) return;
+    if (isSendingRef.current || isLocked || (!file && !answer)) {
+      return;
+    }
     if (sensitive(value)) {
       setError("privacy");
       return;
     }
 
-    sending.current = true;
-    setStarted(true);
-    setPending({ text: answer, attachment: file });
+    isSendingRef.current = true;
+    setHasStarted(true);
+    setPendingMessage({ text: answer, attachment: file });
     setTypedText("");
     setAttachment(null);
-    setFailed(null);
-    setBusy(true);
+    setFailedAttempt(null);
+    setIsBusy(true);
     setError("");
 
     try {
       let draft = currentComplaint;
       let draftFiles = files;
-      const previous = lastAttempt.current;
-      if (draft && previous) {
-        // A response can be lost after the server commits. Check the saved turn before using a newer version.
-        const latest = await api("/api/complaints/" + draft.id);
-        const sameTurn = previous.text === answer && previous.attachment === file;
-        if (draftHasTurn(latest, previous)) {
+      const previousAttempt = lastAttemptRef.current;
+
+      if (draft && previousAttempt) {
+        // A response can be lost after the server commits. Check the saved turn before retrying.
+        const latest = await api(`/api/complaints/${draft.id}`);
+        const isSameTurn =
+          previousAttempt.text === answer && previousAttempt.attachment === file;
+
+        if (checkDraftHasTurn(latest, previousAttempt)) {
           updateStoredComplaint(latest.complaint, latest.files);
-          if (sameTurn) {
-            finishSend();
+          if (isSameTurn) {
+            resetComposerAfterSend();
             return;
           }
-        } else if (latest.complaint.version !== previous.version) {
+        } else if (latest.complaint.version !== previousAttempt.version) {
           const changed = new Error("This draft changed. Reload before continuing.");
           changed.status = 409;
           throw changed;
         }
+
         draft = latest.complaint;
         draftFiles = latest.files || [];
       }
+
       if (!draft) {
         const created = await api("/api/complaints", "POST", { language });
         draft = created.complaint;
         updateStoredComplaint(draft, []);
-        rememberDraft(draft.id);
+        rememberDraftInUrl(draft.id);
       }
 
-      lastAttempt.current = {
-        text: answer, attachment: file, version: draft.version,
-        messageCount: draft.messages?.length || 0, fileIds: draftFiles.map(({ id }) => id),
+      lastAttemptRef.current = {
+        text: answer,
+        attachment: file,
+        version: draft.version,
+        messageCount: draft.messages?.length || 0,
+        fileIds: draftFiles.map(({ id }) => id),
       };
-      const endpoint = "/api/complaints/" + draft.id;
+
+      const endpoint = `/api/complaints/${draft.id}`;
       let result;
+
       if (file) {
         const form = new FormData();
         form.set("file", file);
         form.set("version", String(draft.version));
         form.set("answer", answer);
-        result = await api(endpoint + "/evidence", "POST", form);
+        result = await api(`${endpoint}/evidence`, "POST", form);
       } else {
-        result = await api(endpoint + "/chat", "POST", { text: answer, version: draft.version });
+        result = await api(`${endpoint}/chat`, "POST", {
+          text: answer,
+          version: draft.version,
+        });
       }
+
       updateStoredComplaint(result.complaint, result.files);
-      finishSend();
-    } catch (e) {
+      resetComposerAfterSend();
+    } catch (err) {
       setTypedText(value);
       setAttachment(file);
-      setFailed({ text: value, attachment: file });
-      setError(e.message);
-      if (e.status === 409) setConflict(true);
-    } finally {
-      setPending(null);
-      setBusy(false);
-      sending.current = false;
-    }
-  }
-
-  async function reloadDraft() {
-    if (!currentComplaint) return;
-    setBusy(true);
-    try {
-      const result = await api("/api/complaints/" + currentComplaint.id);
-      updateStoredComplaint(result.complaint, result.files);
-      const attempt = lastAttempt.current;
-      if (draftHasTurn(result, attempt) && text.trim() === attempt.text && attachment === attempt.attachment) {
-        finishSend();
+      setFailedAttempt({ text: value, attachment: file });
+      setError(err.message);
+      if (err.status === 409) {
+        setHasConflict(true);
       }
-      lastAttempt.current = null;
-      setConflict(false);
-      setError("");
-    } catch (e) {
-      setError(e.message);
     } finally {
-      setBusy(false);
+      setPendingMessage(null);
+      setIsBusy(false);
+      isSendingRef.current = false;
     }
   }
 
-  function updateText(value) {
+  async function handleReloadDraft() {
+    if (!currentComplaint) {
+      return;
+    }
+
+    setIsBusy(true);
+    try {
+      const result = await api(`/api/complaints/${currentComplaint.id}`);
+      updateStoredComplaint(result.complaint, result.files);
+
+      const attempt = lastAttemptRef.current;
+      if (
+        checkDraftHasTurn(result, attempt) &&
+        text.trim() === attempt.text &&
+        attachment === attempt.attachment
+      ) {
+        resetComposerAfterSend();
+      }
+
+      lastAttemptRef.current = null;
+      setHasConflict(false);
+      setError("");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  function handleUpdateText(value) {
     setTypedText(value);
-    setFailed(null);
-    if (!conflict) setError("");
+    setFailedAttempt(null);
+    if (!hasConflict) {
+      setError("");
+    }
   }
 
-  function updateAttachment(file) {
+  function handleUpdateAttachment(file) {
     setAttachment(file);
-    setFailed(null);
-    if (!conflict) setError("");
+    setFailedAttempt(null);
+    if (!hasConflict) {
+      setError("");
+    }
   }
 
-  async function saveWorkspace(edit) {
-    if (locked || !currentComplaint) return false;
-    setBusy(true);
+  async function handleSaveWorkspace(edit) {
+    if (isLocked || !currentComplaint) {
+      return false;
+    }
+
+    setIsBusy(true);
     setError("");
     try {
-      const { complaint } = await api("/api/complaints/" + currentComplaint.id, "PATCH", {
+      const payload = edit.type ? { workspace: edit } : edit;
+      const { complaint } = await api(`/api/complaints/${currentComplaint.id}`, "PATCH", {
         version: currentComplaint.version,
-        ...(edit.type ? { workspace: edit } : edit),
+        ...payload,
       });
       updateStoredComplaint(complaint);
       return true;
-    } catch (e) {
-      setError(e.message);
-      if (e.status === 409) setConflict(true);
+    } catch (err) {
+      setError(err.message);
+      if (err.status === 409) {
+        setHasConflict(true);
+      }
       return false;
     } finally {
-      setBusy(false);
+      setIsBusy(false);
     }
   }
 
-  async function startRecord() {
-    if (locked) return;
-    setBusy(true);
+  async function handleStartRecord() {
+    if (isLocked) {
+      return;
+    }
+
+    setIsBusy(true);
     setError("");
     try {
       const { complaint } = await api("/api/complaints", "POST", { language });
-      router.push("/complaints/" + complaint.id + "?edit=1");
-    } catch (e) {
-      setError(e.message);
-      setBusy(false);
+      router.push(`/complaints/${complaint.id}?edit=1`);
+    } catch (err) {
+      setError(err.message);
+      setIsBusy(false);
     }
   }
 
-  async function changeConversationLanguage(value) {
-    if (locked || !currentComplaint || value === currentComplaint.language) return;
+  async function handleChangeConversationLanguage(value) {
+    if (isLocked || !currentComplaint || value === currentComplaint.language) {
+      return;
+    }
+
     await runScopedTransition(async () => {
-      setBusy(true);
+      setIsBusy(true);
       setError("");
       try {
-        const result = await api("/api/complaints/" + currentComplaint.id, "PATCH", {
+        const result = await api(`/api/complaints/${currentComplaint.id}`, "PATCH", {
           conversationLanguage: value,
           version: currentComplaint.version,
         });
         updateStoredComplaint(result.complaint);
-      } catch (e) {
-        setError(e.message);
-        if (e.status === 409) {
-          setConflict(true);
+      } catch (err) {
+        setError(err.message);
+        if (err.status === 409) {
+          setHasConflict(true);
         }
       } finally {
-        setBusy(false);
+        setIsBusy(false);
       }
     });
   }
 
+  function handleSelectStarter(prompt) {
+    setStarter(prompt);
+    setTypedText(null);
+    composerRef.current?.focus({ preventScroll: true });
+  }
+
   const incidentProps = {
-    complaint: currentComplaint, view, files, tab, onTab: setTab, onSave: saveWorkspace,
-    onPreview: openPreview, disabled: locked, w,
+    complaint: currentComplaint,
+    view,
+    files,
+    tab: activeTab,
+    onTab: setActiveTab,
+    onSave: handleSaveWorkspace,
+    onPreview: openPreviewDialog,
+    disabled: isLocked,
+    w,
   };
 
-  const customComplaintLang = Boolean(currentComplaint?.language);
+  const canSkipField = Boolean(hasMatchingReply && !attachment && lastReply.field);
+  const notApplicableLabel =
+    canSkipField && !isRequired(lastReply.field) ? label(NOT_APPLICABLE, language) : "";
+  const suggestions =
+    hasMatchingReply && !attachment ? lastReply.suggestions : undefined;
 
   return (
     <main
       className="conversation-workspace"
-      data-state={starting ? "initial" : "active"}
-      data-incident-open={panelOpen ? "true" : "false"}
-      data-custom-lang={customComplaintLang ? "true" : undefined}
+      data-state={isStarting ? "initial" : "active"}
+      data-incident-open={isPanelOpen ? "true" : "false"}
+      data-custom-lang={currentComplaint?.language ? "true" : undefined}
       data-workspace-lang-phase={scopedPhase !== "idle" ? scopedPhase : undefined}
       lang={language}
     >
-      <ChatHistory dialogRef={historyDialog} listData={list.data} listError={list.error}
-        onReload={list.reload} currentComplaint={currentComplaint} language={language}
-        onReporting={openReporting} onStartRecord={startRecord} onLanguageChange={changeConversationLanguage} locked={locked} w={w} />
+      <ChatHistory
+        dialogRef={historyDialogRef}
+        listData={complaintList.data}
+        listError={complaintList.error}
+        onReload={complaintList.reload}
+        currentComplaint={currentComplaint}
+        language={language}
+        onReporting={openReportingGuide}
+        onStartRecord={handleStartRecord}
+        onLanguageChange={handleChangeConversationLanguage}
+        locked={isLocked}
+        w={w}
+      />
 
       <div className="conversation-thread">
         <header className="workspace-heading chat-header">
-          <button className="chat-icon chat-nav-trigger" type="button" aria-label={w("chats")}
-            aria-haspopup="dialog" aria-controls="chat-history" onClick={() => historyDialog.current?.showModal()}>
+          <button
+            className="chat-icon chat-nav-trigger"
+            type="button"
+            aria-label={w("chats")}
+            aria-haspopup="dialog"
+            aria-controls="chat-history"
+            onClick={() => historyDialogRef.current?.showModal()}
+          >
             <History size={20} aria-hidden="true" />
           </button>
+
           <div className="chat-header-title">
             <h1>{w("homeNavAssistant")}</h1>
             <p>{w("chatAiDisclosure")}</p>
           </div>
-          <button type="button" className="chat-icon incident-mobile-trigger" aria-label={w("details")}
-            aria-expanded={panelOpen} aria-controls="complaint-details" onClick={toggleDetails}>
-            {panelOpen ? <PanelRightClose size={20} aria-hidden="true" /> : <PanelRightOpen size={20} aria-hidden="true" />}
+
+          <button
+            type="button"
+            className="chat-icon incident-mobile-trigger"
+            aria-label={w("details")}
+            aria-expanded={isPanelOpen}
+            aria-controls="complaint-details"
+            onClick={handleToggleDetails}
+          >
+            {isPanelOpen ? (
+              <PanelRightClose size={20} aria-hidden="true" />
+            ) : (
+              <PanelRightOpen size={20} aria-hidden="true" />
+            )}
           </button>
         </header>
-        {urgent.length > 0 && <div className="chat-urgent">
-          <ShieldAlert size={18} aria-hidden="true" />
-          <button type="button" onClick={() => openDetails("actions")}>{w("viewUrgentActions")}</button>
-        </div>}
 
-        <ChatMessages conversationKey={draftKey} loadingDraft={loadingDraft} loadError={existing.error} onRetryLoad={existing.reload}
-          starting={starting} messages={currentComplaint?.messages} pending={pending} language={language}
-          text={text} canChooseStarter={canChooseStarter} locked={locked}
-          suggestedStarter={suggestedStarter} onReporting={openReporting}
-          onSelectStarter={(prompt) => {
-            setStarter(prompt);
-            setTypedText(null);
-            composerRef.current?.focus({ preventScroll: true });
-          }}
-          suggestions={matchingReply && !attachment ? lastReply.suggestions : undefined}
-          canSkip={Boolean(matchingReply && !attachment && lastReply.field)}
-          notApplicableLabel={matchingReply && !attachment && lastReply.field && !isRequired(lastReply.field) ? label(NOT_APPLICABLE, language) : ""}
-          onSend={send} w={w} />
+        {urgentActions.length > 0 && (
+          <div className="chat-urgent">
+            <ShieldAlert size={18} aria-hidden="true" />
+            <button type="button" onClick={() => openDetailsPanel("actions")}>
+              {w("viewUrgentActions")}
+            </button>
+          </div>
+        )}
 
-        <ChatInput composerRef={composerRef} text={text} onChangeText={updateText} files={files}
-          attachment={attachment} onAttachment={updateAttachment} busy={busy} locked={locked} conflict={conflict}
-          error={error} failed={failed} onError={setError} onReloadDraft={reloadDraft}
-          onRetry={() => send(failed.text, { attachment: failed.attachment })} onSend={send} w={w} />
+        <ChatMessages
+          conversationKey={draftKey}
+          loadingDraft={isLoadingDraft}
+          loadError={existingComplaint.error}
+          onRetryLoad={existingComplaint.reload}
+          starting={isStarting}
+          messages={currentComplaint?.messages}
+          pending={pendingMessage}
+          language={language}
+          text={text}
+          canChooseStarter={canChooseStarter}
+          locked={isLocked}
+          suggestedStarter={suggestedStarter}
+          onReporting={openReportingGuide}
+          onSelectStarter={handleSelectStarter}
+          suggestions={suggestions}
+          canSkip={canSkipField}
+          notApplicableLabel={notApplicableLabel}
+          onSend={handleSend}
+          w={w}
+        />
+
+        <ChatInput
+          composerRef={composerRef}
+          text={text}
+          onChangeText={handleUpdateText}
+          files={files}
+          attachment={attachment}
+          onAttachment={handleUpdateAttachment}
+          busy={isBusy}
+          locked={isLocked}
+          conflict={hasConflict}
+          error={error}
+          failed={failedAttempt}
+          onError={setError}
+          onReloadDraft={handleReloadDraft}
+          onRetry={() => handleSend(failedAttempt.text, { attachment: failedAttempt.attachment })}
+          onSend={handleSend}
+          w={w}
+        />
       </div>
 
-      <aside className="incident-sidebar" ref={incidentPanelRef} hidden={!panelOpen} aria-labelledby="incident-sidebar-title">
+      <aside
+        className="incident-sidebar"
+        ref={incidentPanelRef}
+        hidden={!isPanelOpen}
+        aria-labelledby="incident-sidebar-title"
+      >
         <header className="workspace-heading incident-sidebar-header">
           <h2 id="incident-sidebar-title">{w("details")}</h2>
-          <button type="button" className="chat-icon incident-collapse-btn"
-            onClick={() => setPanelPreference({ key: draftKey, open: false })} aria-label={w("hideDetails")}>
+          <button
+            type="button"
+            className="chat-icon incident-collapse-btn"
+            onClick={() => setPanelPreference({ key: draftKey, open: false })}
+            aria-label={w("hideDetails")}
+          >
             <X size={18} aria-hidden="true" />
           </button>
         </header>
         <IncidentPanel {...incidentProps} />
       </aside>
 
-      <dialog ref={detailsDialog} id="complaint-details" className="conversation-panel incident-drawer"
-        onClose={() => setDetailsOpen(false)} aria-labelledby="incident-drawer-title">
+      <dialog
+        ref={detailsDialogRef}
+        id="complaint-details"
+        className="conversation-panel incident-drawer"
+        onClose={() => setIsDetailsOpen(false)}
+        aria-labelledby="incident-drawer-title"
+      >
         <header className="conversation-panel-heading">
           <h2 id="incident-drawer-title">{w("details")}</h2>
-          <button type="button" className="chat-icon" onClick={() => detailsDialog.current?.close()} aria-label={w("closePanel")}><X size={20} aria-hidden="true" /></button>
+          <button
+            type="button"
+            className="chat-icon"
+            onClick={() => detailsDialogRef.current?.close()}
+            aria-label={w("closePanel")}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
         </header>
-        {detailsOpen && <>
-          <Notice error={error} />
-          <Notice error={conflict ? "chatConflict" : ""} onRetry={reloadDraft} retryLabel="reloadDraft" />
-          <IncidentPanel {...incidentProps} />
-        </>}
+        {isDetailsOpen && (
+          <>
+            <Notice error={error} />
+            <Notice
+              error={hasConflict ? "chatConflict" : ""}
+              onRetry={handleReloadDraft}
+              retryLabel="reloadDraft"
+            />
+            <IncidentPanel {...incidentProps} />
+          </>
+        )}
       </dialog>
 
-      <dialog ref={reportingDialog} className="conversation-preview-dialog"
-        onClose={() => setReportingOpen(false)} aria-labelledby="reporting-title">
+      <dialog
+        ref={reportingDialogRef}
+        className="conversation-preview-dialog"
+        onClose={() => setIsReportingOpen(false)}
+        aria-labelledby="reporting-title"
+      >
         <header className="conversation-panel-heading">
           <h2 id="reporting-title">{w("reportingGuide")}</h2>
-          <button type="button" className="chat-icon" onClick={() => reportingDialog.current?.close()} aria-label={w("closePanel")}><X size={20} aria-hidden="true" /></button>
+          <button
+            type="button"
+            className="chat-icon"
+            onClick={() => reportingDialogRef.current?.close()}
+            aria-label={w("closePanel")}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
         </header>
-        {reportingOpen && <div className="conversation-preview-body">
-          <Notice error={error} />
-          <Notice error={conflict ? "chatConflict" : ""} onRetry={reloadDraft} retryLabel="reloadDraft" />
-          {view?.ready && <button type="button" className="portal-secondary" onClick={() => {
-            reportingDialog.current?.close();
-            openPreview();
-          }}>{w("preview")}</button>}
-          <SubmissionGuide key={currentComplaint?.id || "general"} complaint={currentComplaint} files={files}
-            t={t} w={w} onReport={saveWorkspace} disabled={locked} />
-        </div>}
+        {isReportingOpen && (
+          <div className="conversation-preview-body">
+            <Notice error={error} />
+            <Notice
+              error={hasConflict ? "chatConflict" : ""}
+              onRetry={handleReloadDraft}
+              retryLabel="reloadDraft"
+            />
+            {view?.ready && (
+              <button
+                type="button"
+                className="portal-secondary"
+                onClick={() => {
+                  reportingDialogRef.current?.close();
+                  openPreviewDialog();
+                }}
+              >
+                {w("preview")}
+              </button>
+            )}
+            <SubmissionGuide
+              key={currentComplaint?.id || "general"}
+              complaint={currentComplaint}
+              files={files}
+              t={t}
+              w={w}
+              onReport={handleSaveWorkspace}
+              disabled={isLocked}
+            />
+          </div>
+        )}
       </dialog>
 
-      <ComplaintPreviewDialog dialogRef={previewDialog} open={previewOpen} onClose={() => setPreviewOpen(false)} currentComplaint={currentComplaint} files={files}
-        onSave={saveWorkspace} busy={locked} error={error} conflict={conflict} onReload={reloadDraft} t={t} w={w} />
+      <ComplaintPreviewDialog
+        dialogRef={previewDialogRef}
+        open={isPreviewOpen}
+        onClose={() => setIsPreviewOpen(false)}
+        currentComplaint={currentComplaint}
+        files={files}
+        onSave={handleSaveWorkspace}
+        busy={isLocked}
+        error={error}
+        conflict={hasConflict}
+        onReload={handleReloadDraft}
+        t={t}
+        w={w}
+      />
     </main>
   );
 }

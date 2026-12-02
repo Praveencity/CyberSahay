@@ -1,87 +1,114 @@
 import { db } from "@/lib/db";
 import { current, validEmail } from "@/lib/auth";
+import { invalidRequestOrigin } from "@/lib/origin";
+import {
+  enforceAdminRateLimit,
+  MANAGED_ROLES,
+  parseJsonObject,
+  requireAdminUser,
+  validateRoleUpdatePayload,
+} from "@/lib/admin";
 
-// POST & PATCH /api/admin/accounts — Used by the Admin dashboard to look up members/editors and change roles.
-const managedRoles = ["MEMBER", "EDITOR"];
-
+// POST /api/admin/accounts — Look up a Member or Guide editor account by email for role management.
 export async function POST(request) {
-  const user = await current();
-  if (!user) {
-    return Response.json(
-      { error: "Please sign in." },
-      { status: 401 },
-    );
-  }
-  if (user.role !== "ADMIN") {
-    return Response.json(
-      { error: "Admin access required." },
-      { status: 403 },
-    );
+  const originError = invalidRequestOrigin(request);
+  if (originError) {
+    return originError;
   }
 
-  const data = await request.json().catch(() => null);
+  const user = await current();
+  const authError = requireAdminUser(user);
+  if (authError) {
+    return authError;
+  }
+
+  const rateLimitError = await enforceAdminRateLimit({
+    userId: user.id,
+    action: "accounts-lookup",
+  });
+  if (rateLimitError) {
+    return rateLimitError;
+  }
+
+  const data = await parseJsonObject(request);
   const email = validEmail(data?.email);
   if (!email) {
     return Response.json(
       { error: "Invalid email address." },
-      { status: 400 },
+      { status: 400 }
     );
   }
 
   const account = await db.user.findUnique({
-    where: { email, role: { in: managedRoles } },
-    select: { id: true, name: true, email: true, role: true },
+    where: {
+      email,
+      role: { in: MANAGED_ROLES },
+    },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+    },
   });
+
   if (!account) {
     return Response.json(
       { error: "No member or editor found for this email." },
-      { status: 404 },
+      { status: 404 }
     );
   }
 
   return Response.json({ account });
 }
 
+// PATCH /api/admin/accounts — Update a Member or Guide editor role with optimistic concurrency protection.
 export async function PATCH(request) {
+  const originError = invalidRequestOrigin(request);
+  if (originError) {
+    return originError;
+  }
+
   const user = await current();
-  if (!user) {
-    return Response.json(
-      { error: "Please sign in." },
-      { status: 401 },
-    );
-  }
-  if (user.role !== "ADMIN") {
-    return Response.json(
-      { error: "Admin access required." },
-      { status: 403 },
-    );
+  const authError = requireAdminUser(user);
+  if (authError) {
+    return authError;
   }
 
-  const data = await request.json().catch(() => null);
-  if (!data || !managedRoles.includes(data.currentRole) || !managedRoles.includes(data.role)) {
-    return Response.json(
-      { error: "Choose Member or Guide editor." },
-      { status: 400 },
-    );
-  }
-
-  if (typeof data.id !== "string" || !data.id.trim() || data.id.length > 100) {
-    return Response.json(
-      { error: "Invalid field." },
-      { status: 400 },
-    );
-  }
-
-  const { count } = await db.user.updateMany({
-    where: { id: data.id.trim(), role: data.currentRole },
-    data: { role: data.role },
+  const rateLimitError = await enforceAdminRateLimit({
+    userId: user.id,
+    action: "accounts-update",
   });
-  if (!count) {
+  if (rateLimitError) {
+    return rateLimitError;
+  }
+
+  const data = await parseJsonObject(request);
+  const validation = validateRoleUpdatePayload(data);
+  if (!validation.ok) {
+    return Response.json(
+      { error: validation.error },
+      { status: validation.status }
+    );
+  }
+
+  // Require the expected current role in the WHERE clause so concurrent role edits fail safely.
+  const { count } = await db.user.updateMany({
+    where: {
+      id: validation.id,
+      role: validation.currentRole,
+    },
+    data: {
+      role: validation.role,
+    },
+  });
+
+  if (count === 0) {
     return Response.json(
       { error: "Account access changed. Look up the account again." },
-      { status: 409 },
+      { status: 409 }
     );
   }
 
-  return Response.json({ role: data.role });
+  return Response.json({ role: validation.role });
 }

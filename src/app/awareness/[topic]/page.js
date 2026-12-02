@@ -10,7 +10,9 @@ export default async function AwarenessTopicPage({ params, searchParams }) {
   const [{ topic }, { lang: requestedLanguage }] = await Promise.all([params, searchParams]);
 
   // The guide catalog defines the valid topic slugs.
-  if (!Object.hasOwn(guides, topic)) notFound();
+  if (!Object.hasOwn(guides, topic)) {
+    notFound();
+  }
 
   // The built-in guide still works when its optional database notes cannot load.
   const noteRows = await db.guideNote

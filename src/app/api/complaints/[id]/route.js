@@ -31,7 +31,9 @@ export async function GET(_request, { params }) {
 // PATCH /api/complaints/[id] — Saves edits from the Review form (checks draft version to avoid overwriting).
 export async function PATCH(request, { params }) {
   const originError = invalidComplaintOrigin(request);
-  if (originError) return originError;
+  if (originError) {
+    return originError;
+  }
   const user = await current();
   if (!user) {
     return Response.json(
@@ -67,9 +69,16 @@ export async function PATCH(request, { params }) {
   }
 
   const draft = confirmedComplaint({ ...complaint, ...updatedFields.data });
-  if (edits.narrative === undefined && draftAvailable(draft.answers) &&
-    (edits.regenerateNarrative === true || edits.documentLanguage !== undefined ||
-      edits.answers !== undefined || edits.category !== undefined || edits.relatedCategories !== undefined)) {
+  const shouldGenerateNarrative =
+    edits.narrative === undefined &&
+    draftAvailable(draft.answers) &&
+    (edits.regenerateNarrative === true ||
+      edits.documentLanguage !== undefined ||
+      edits.answers !== undefined ||
+      edits.category !== undefined ||
+      edits.relatedCategories !== undefined);
+
+  if (shouldGenerateNarrative) {
     const language = documentLanguageFor(draft);
     const narrative = await generateFormalNarrative({ ...draft, language });
     if (narrative) {
@@ -93,7 +102,9 @@ export async function PATCH(request, { params }) {
 // DELETE /api/complaints/[id] — Deletes the draft along with its evidence and any shared feed post.
 export async function DELETE(request, { params }) {
   const originError = invalidComplaintOrigin(request);
-  if (originError) return originError;
+  if (originError) {
+    return originError;
+  }
   const user = await current();
   if (!user) {
     return Response.json(

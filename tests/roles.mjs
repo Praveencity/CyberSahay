@@ -100,6 +100,16 @@ try {
   await loginPage.close();
   assert.equal((await admin.request.get("/api/complaints/" + id)).status(), 404);
   assert.equal((await admin.request.get("/api/editor?topic=qr-refund&language=pa")).status(), 403);
+  assert.equal(
+    (
+      await admin.request.post("/api/admin/accounts", {
+        headers: { Origin: "https://attacker.example" },
+        data: { email },
+      })
+    ).status(),
+    403,
+  );
+  assert.equal((await member.request.get("/api/admin/feed")).status(), 403);
   const found = await lookup(admin);
   assert.equal(found.status(), 200);
   assert.deepEqual((await found.json()).account, {
@@ -113,6 +123,20 @@ try {
   await admin.goto("/");
   await admin.getByRole("link", { name: "Admin", exact: true }).click();
   await admin.getByRole("heading", { name: "Manage account roles" }).waitFor();
+  await admin.getByLabel("Complaint type").first().selectOption("payment");
+  const createdTopic = "Always verify UPI payment requests before entering your PIN.";
+  await admin.getByLabel("Post text").first().fill(createdTopic);
+  await admin.getByRole("button", { name: "Publish to feed" }).click();
+  await admin.getByText(createdTopic, { exact: true }).waitFor();
+  await admin.getByRole("button", { name: "Edit post" }).first().click();
+  const updatedTopic = "Verify unexpected UPI collect requests inside your bank app first.";
+  await admin.getByLabel("Post text").nth(1).fill(updatedTopic);
+  await admin.getByRole("button", { name: "Save changes" }).click();
+  await admin.getByText(updatedTopic, { exact: true }).waitFor();
+  await admin.getByRole("button", { name: "Delete post" }).first().click();
+  await admin.getByRole("dialog", { name: "Delete awareness post?" }).waitFor();
+  await admin.getByRole("button", { name: "Confirm delete" }).click();
+  await admin.getByText("Awareness post deleted.").waitFor();
   await admin.getByRole("textbox", { name: "Email address" }).fill(email);
   await admin.getByRole("button", { name: "Find account" }).click();
   await admin.getByRole("combobox", { name: "Account access" }).selectOption("EDITOR");

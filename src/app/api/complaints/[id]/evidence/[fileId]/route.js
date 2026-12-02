@@ -39,7 +39,9 @@ export async function GET(_request, { params }) {
 
 export async function DELETE(request, { params }) {
   const originError = invalidComplaintOrigin(request);
-  if (originError) return originError;
+  if (originError) {
+    return originError;
+  }
   const user = await current();
   if (!user) {
     return Response.json(
@@ -66,17 +68,26 @@ export async function DELETE(request, { params }) {
   }
 
   const result = await db.$transaction(async (tx) => {
-    const file = await tx.evidenceFile.findFirst({ where: { id: fileId, complaintId }, select: { id: true } });
-    if (!file) return { error: "Evidence file not found.", status: 404 };
+    const file = await tx.evidenceFile.findFirst({
+      where: { id: fileId, complaintId },
+      select: { id: true },
+    });
+    if (!file) {
+      return { error: "Evidence file not found.", status: 404 };
+    }
 
     const updated = await reviseEvidenceDraft(tx, complaint);
-    if (!updated) return { error: "This draft changed. Reload before continuing.", status: 409 };
+    if (!updated) {
+      return { error: "This draft changed. Reload before continuing.", status: 409 };
+    }
 
     await tx.evidenceFile.delete({ where: { id: fileId } });
     const files = await listEvidence(complaintId, tx);
     return { version: updated.version, files };
   });
 
-  if (result.error) return Response.json({ error: result.error }, { status: result.status });
+  if (result.error) {
+    return Response.json({ error: result.error }, { status: result.status });
+  }
   return Response.json(result);
 }

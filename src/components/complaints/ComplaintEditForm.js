@@ -32,9 +32,14 @@ export default function ComplaintEditForm({
   const [relatedCategories, setRelatedCategories] = useState(() =>
     getRelatedCategories(complaint.answers, complaint.category),
   );
-  const [confirmCategory, setConfirmCategory] = useState(Boolean(complaint.answers._assistance?.categoryConfirmed));
-  const visibleNarrative = (complaint.answers._narrativeLanguage || complaint.language) === documentLanguageFor(complaint)
-    ? complaint.answers._narrative || "" : "";
+  const [confirmCategory, setConfirmCategory] = useState(
+    Boolean(complaint.answers._assistance?.categoryConfirmed)
+  );
+  const currentNarrativeLang = complaint.answers._narrativeLanguage || complaint.language;
+  const visibleNarrative =
+    currentNarrativeLang === documentLanguageFor(complaint)
+      ? complaint.answers._narrative || ""
+      : "";
   const [narrative, setNarrative] = useState(visibleNarrative);
   const [answers, setAnswers] = useState(() => ({ ...complaint.answers }));
   const conflicts = complaint.answers._assistance?.conflicts || {};
@@ -89,8 +94,14 @@ export default function ComplaintEditForm({
         </select>
       </label>
 
-      <label><input type="checkbox" checked={confirmCategory}
-        onChange={(e) => setConfirmCategory(e.target.checked)} />{" "}{w("confirmCategory")}</label>
+      <label>
+        <input
+          type="checkbox"
+          checked={confirmCategory}
+          onChange={(e) => setConfirmCategory(e.target.checked)}
+        />{" "}
+        {w("confirmCategory")}
+      </label>
 
       <fieldset className="portal-related-categories">
         <legend>
@@ -132,8 +143,16 @@ export default function ComplaintEditForm({
 
       <div>
         <p>{w("complainantOptional")}</p>
-        {accountName && <button type="button" className="portal-secondary" disabled={busy || conflict}
-          onClick={() => setAnswers({ ...answers, name: accountName })}>{w("useAccountName")}</button>}
+        {accountName && (
+          <button
+            type="button"
+            className="portal-secondary"
+            disabled={busy || conflict}
+            onClick={() => setAnswers({ ...answers, name: accountName })}
+          >
+            {w("useAccountName")}
+          </button>
+        )}
       </div>
       {editFields.map((k) => {
         const conflictCandidate = conflicts[k];

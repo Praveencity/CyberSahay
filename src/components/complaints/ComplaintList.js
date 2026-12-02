@@ -143,14 +143,30 @@ export default function ComplaintList({ filter }) {
                     <div>
                       <h3>{label(complaint.category, lang)}</h3>
                       <dl>
-                        <div><dt>{w("ref")}</dt><dd>{reference}</dd></div>
-                        <div><dt>{w("created")}</dt><dd>{new Date(complaint.createdAt).toLocaleDateString(lang === "hi-Latn" ? "en-IN" : lang + "-IN")}</dd></div>
+                        <div>
+                          <dt>{w("ref")}</dt>
+                          <dd>{reference}</dd>
+                        </div>
+                        <div>
+                          <dt>{w("created")}</dt>
+                          <dd>
+                            {new Date(complaint.createdAt).toLocaleDateString(
+                              lang === "hi-Latn" ? "en-IN" : `${lang}-IN`
+                            )}
+                          </dd>
+                        </div>
                       </dl>
                     </div>
-                    <span className="portal-pill" data-status={complaint.status}>{w(complaint.status)}</span>
+                    <span className="portal-pill" data-status={complaint.status}>
+                      {w(complaint.status)}
+                    </span>
                     <div className="portal-actions">
-                      <Link className="portal-secondary" href={"/assistant?id=" + complaint.id}>{w("resume")}</Link>
-                      <Link className="portal-secondary" href={"/complaints/" + complaint.id}>{w("view")}</Link>
+                      <Link className="portal-secondary" href={`/assistant?id=${complaint.id}`}>
+                        {w("resume")}
+                      </Link>
+                      <Link className="portal-secondary" href={`/complaints/${complaint.id}`}>
+                        {w("view")}
+                      </Link>
                       <button
                         type="button"
                         className="portal-danger"

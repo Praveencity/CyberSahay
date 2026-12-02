@@ -139,7 +139,9 @@ export function awarenessText(lang, en, hi, pa, bengali, tamil) {
 }
 
 export function guideCopy(slug, lang) {
-  if (guideTranslations[lang]) return guideTranslations[lang][slug];
+  if (guideTranslations[lang]) {
+    return guideTranslations[lang][slug];
+  }
   // The main catalog repeats English, Hindi and Punjabi for every guide field.
   const offset = { hi: 1, pa: 2 }[lang] || 0;
   return guides[slug].filter((_, index) => index % 3 === offset);
@@ -147,9 +149,181 @@ export function guideCopy(slug, lang) {
 
 export function awarenessPath({ slug, group, lang, saved } = {}) {
   const query = new URLSearchParams();
-  if (group && group !== "all") query.set("group", group);
-  if (lang) query.set("lang", lang);
-  if (saved) query.set("view", "saved");
-  const path = slug ? "/awareness/" + slug : "/awareness";
-  return query.size ? path + "?" + query : path;
+  if (group && group !== "all") {
+    query.set("group", group);
+  }
+  if (lang) {
+    query.set("lang", lang);
+  }
+  if (saved) {
+    query.set("view", "saved");
+  }
+  const path = slug ? `/awareness/${slug}` : "/awareness";
+  return query.size ? `${path}?${query}` : path;
 }
+
+// Long multilingual copy tuples for the Awareness library, guides, and info pages.
+// Passing these tuples with spread syntax into `t(...tuple)` preserves Hinglish/Bengali/Tamil lookup keys.
+export const awarenessUiCopy = {
+  heroTitle: [
+    "Recognize scams. Know what to do.",
+    "ठगी पहचानें। जानें क्या करें।",
+    "ਠੱਗੀ ਪਛਾਣੋ। ਜਾਣੋ ਕੀ ਕਰਨਾ ਹੈ।",
+    "প্রতারণা চিনুন। কী করবেন জানুন।",
+    "மோசடிகளை அறியுங்கள். என்ன செய்ய வேண்டும் என்று தெரிந்துகொள்ளுங்கள்.",
+  ],
+  heroSubtitle: [
+    "Spot the warning signs, protect your accounts and keep the evidence you may need.",
+    "खतरे के संकेत पहचानें, अपने खाते सुरक्षित रखें और ज़रूरी सबूत संभालें।",
+    "ਖ਼ਤਰੇ ਦੇ ਸੰਕੇਤ ਪਛਾਣੋ, ਆਪਣੇ ਖਾਤੇ ਸੁਰੱਖਿਅਤ ਰੱਖੋ ਅਤੇ ਲੋੜੀਂਦੇ ਸਬੂਤ ਸੰਭਾਲੋ।",
+    "সতর্কতার লক্ষণ চিনুন, অ্যাকাউন্ট সুরক্ষিত রাখুন এবং প্রয়োজনীয় প্রমাণ সংরক্ষণ করুন।",
+    "எச்சரிக்கை அறிகுறிகளைக் கண்டறியுங்கள், உங்கள் கணக்குகளைப் பாதுகாத்து தேவையான ஆதாரங்களைச் சேமியுங்கள்.",
+  ],
+  searchPlaceholder: [
+    "Try UPI or phishing",
+    "यूपीआई या फ़िशिंग खोजें",
+    "ਯੂਪੀਆਈ ਜਾਂ ਫਿਸ਼ਿੰਗ ਲੱਭੋ",
+    "ইউপিআই বা ফিশিং খুঁজুন",
+    "UPI அல்லது ஃபிஷிங் எனத் தேடுங்கள்",
+  ],
+  scamStepsTitle: [
+    "If you think it’s a scam",
+    "अगर आपको ठगी का शक है",
+    "ਜੇ ਤੁਹਾਨੂੰ ਠੱਗੀ ਦਾ ਸ਼ੱਕ ਹੈ",
+    "প্রতারণা মনে হলে",
+    "மோசடியாகத் தோன்றினால்",
+  ],
+  safetyGuidesTab: [
+    "Safety guides",
+    "सुरक्षा मार्गदर्शिकाएँ",
+    "ਸੁਰੱਖਿਆ ਗਾਈਡਾਂ",
+    "সুরক্ষা গাইড",
+    "பாதுகாப்பு வழிகாட்டிகள்",
+  ],
+  communityFeedTab: [
+    "Community feed",
+    "सामुदायिक फ़ीड",
+    "ਭਾਈਚਾਰਕ ਫੀਡ",
+    "কমিউনিটি ফিড",
+    "சமூகப் பதிவுகள்",
+  ],
+  noSavedTitle: [
+    "No saved guides yet",
+    "अभी कोई मार्गदर्शिका सहेजी नहीं गई",
+    "ਹਾਲੇ ਕੋਈ ਗਾਈਡ ਸੰਭਾਲੀ ਨਹੀਂ",
+    "এখনও কোনো গাইড সেভ করা হয়নি",
+    "இதுவரை எந்த வழிகாட்டியும் சேமிக்கப்படவில்லை",
+  ],
+  noSavedBody: [
+    "Use a guide’s bookmark button to save it for later.",
+    "बाद में पढ़ने के लिए मार्गदर्शिका का बुकमार्क बटन दबाएँ।",
+    "ਬਾਅਦ ਵਿੱਚ ਪੜ੍ਹਨ ਲਈ ਗਾਈਡ ਦਾ ਬੁੱਕਮਾਰਕ ਬਟਨ ਦਬਾਓ।",
+    "পরে পড়তে গাইডের বুকমার্ক বোতাম ব্যবহার করুন।",
+    "பிறகு படிக்க வழிகாட்டியின் புக்மார்க் பொத்தானைப் பயன்படுத்துங்கள்.",
+  ],
+  noMatchBody: [
+    "Try another search term or show all topics.",
+    "दूसरा शब्द खोजें या सभी विषय देखें।",
+    "ਕੋਈ ਹੋਰ ਸ਼ਬਦ ਲੱਭੋ ਜਾਂ ਸਾਰੇ ਵਿਸ਼ੇ ਵੇਖੋ।",
+    "অন্য শব্দে খুঁজুন বা সব বিষয় দেখুন।",
+    "வேறு சொல்லைத் தேடுங்கள் அல்லது எல்லாத் தலைப்புகளையும் பாருங்கள்.",
+  ],
+  assistanceArticleHeading: [
+    "Experienced a similar incident?",
+    "क्या आपके साथ ऐसी घटना हुई है?",
+    "ਕੀ ਤੁਹਾਡੇ ਨਾਲ ਅਜਿਹੀ ਘਟਨਾ ਵਾਪਰੀ ਹੈ?",
+    "এমন ঘটনার শিকার হয়েছেন?",
+    "இதேபோன்ற சம்பவம் நடந்ததா?",
+  ],
+  assistanceLibraryHeading: [
+    "Need help preparing a cybercrime complaint?",
+    "साइबर अपराध की शिकायत तैयार करने में मदद चाहिए?",
+    "ਸਾਈਬਰ ਅਪਰਾਧ ਦੀ ਸ਼ਿਕਾਇਤ ਤਿਆਰ ਕਰਨ ਲਈ ਮਦਦ ਚਾਹੀਦੀ ਹੈ?",
+    "সাইবার অপরাধের অভিযোগ তৈরি করতে সাহায্য চান?",
+    "இணையக் குற்றப் புகார் தயாரிக்க உதவி வேண்டுமா?",
+  ],
+  assistanceBody: [
+    "Describe what happened in your preferred language. CyberSahay helps you organize the details into a complaint draft you can review and file yourself.",
+    "अपनी पसंद की भाषा में घटना बताएँ। CyberSahay विवरण को मसौदे में व्यवस्थित करने में मदद करता है। शिकायत की समीक्षा करके आप उसे खुद दर्ज कर सकते हैं।",
+    "ਆਪਣੀ ਪਸੰਦ ਦੀ ਭਾਸ਼ਾ ਵਿੱਚ ਘਟਨਾ ਦੱਸੋ। CyberSahay ਵੇਰਵਿਆਂ ਤੋਂ ਖਰੜਾ ਬਣਾਉਣ ਵਿੱਚ ਮਦਦ ਕਰਦਾ ਹੈ। ਖਰੜਾ ਚੈੱਕ ਕਰਕੇ ਤੁਸੀਂ ਖ਼ੁਦ ਸ਼ਿਕਾਇਤ ਦਰਜ ਕਰ ਸਕਦੇ ਹੋ।",
+    "পছন্দের ভাষায় ঘটনাটি বলুন। CyberSahay তথ্য সাজিয়ে খসড়া করতে সাহায্য করে। খসড়াটি দেখে আপনি নিজেই অভিযোগ জমা দিতে পারবেন।",
+    "உங்களுக்கு விருப்பமான மொழியில் என்ன நடந்தது என்று கூறுங்கள். CyberSahay விவரங்களைப் புகார் வரைபாகத் தொகுக்க உதவும். அதைச் சரிபார்த்து நீங்களே சமர்ப்பிக்கலாம்.",
+  ],
+  assistanceArticleButton: [
+    "Get complaint assistance",
+    "शिकायत तैयार करने में मदद पाएँ",
+    "ਸ਼ਿਕਾਇਤ ਤਿਆਰ ਕਰਨ ਲਈ ਮਦਦ ਲਵੋ",
+    "অভিযোগ তৈরিতে সহায়তা নিন",
+    "புகார் தயாரிக்க உதவி பெறுங்கள்",
+  ],
+  assistanceLibraryButton: [
+    "Start a complaint",
+    "शिकायत शुरू करें",
+    "ਸ਼ਿਕਾਇਤ ਸ਼ੁਰੂ ਕਰੋ",
+    "অভিযোগ তৈরি শুরু করুন",
+    "புகார் தயாரிக்கத் தொடங்குங்கள்",
+  ],
+  officialReportingHeading: [
+    "Official reporting",
+    "आधिकारिक रिपोर्टिंग",
+    "ਅਧਿਕਾਰਤ ਰਿਪੋਰਟਿੰਗ",
+    "সরকারি অভিযোগ",
+    "அதிகாரப்பூர்வப் புகார்",
+  ],
+  officialDirectNote: [
+    "You can report directly through official channels at any time.",
+    "आप किसी भी समय सीधे आधिकारिक माध्यम से रिपोर्ट कर सकते हैं।",
+    "ਤੁਸੀਂ ਕਿਸੇ ਵੀ ਵੇਲੇ ਸਿੱਧੇ ਅਧਿਕਾਰਤ ਮਾਧਿਅਮ ਰਾਹੀਂ ਰਿਪੋਰਟ ਕਰ ਸਕਦੇ ਹੋ।",
+    "আপনি যেকোনো সময় সরাসরি সরকারি মাধ্যমে অভিযোগ করতে পারেন।",
+    "எந்த நேரத்திலும் அதிகாரப்பூர்வ வழியில் நேரடியாகப் புகாரளிக்கலாம்.",
+  ],
+};
+
+export const informationPagesCopy = {
+  about: {
+    title: ["About CyberSahay", "CyberSahay के बारे में", "CyberSahay ਬਾਰੇ"],
+    body: [
+      "CyberSahay helps you organize incident details into a complaint you can review and share with the appropriate authority. It is an independent project with no government or police affiliation.",
+      "CyberSahay घटना का विवरण शिकायत में व्यवस्थित करता है। आप उसे जाँचकर उचित प्राधिकारी को दे सकते हैं। यह सरकार और पुलिस से स्वतंत्र परियोजना है।",
+      "CyberSahay ਘਟਨਾ ਦੇ ਵੇਰਵੇ ਸ਼ਿਕਾਇਤ ਵਿੱਚ ਸੰਗਠਿਤ ਕਰਦਾ ਹੈ। ਤੁਸੀਂ ਇਸ ਨੂੰ ਚੈੱਕ ਕਰਕੇ ਸੰਬੰਧਿਤ ਅਧਿਕਾਰੀ ਨੂੰ ਦੇ ਸਕਦੇ ਹੋ। ਇਹ ਸਰਕਾਰ ਤੇ ਪੁਲਿਸ ਤੋਂ ਸੁਤੰਤਰ ਪ੍ਰੋਜੈਕਟ ਹੈ।",
+    ],
+  },
+  terms: {
+    title: ["Terms of use", "उपयोग की शर्तें", "ਵਰਤੋਂ ਦੀਆਂ ਸ਼ਰਤਾਂ"],
+    body: [
+      "Review the facts before sharing a draft. Classification is a drafting aid. Saving a document here does not submit an official complaint or register an FIR.",
+      "मसौदा साझा करने से पहले तथ्य जाँचें। वर्गीकरण केवल मसौदा तैयार करने में सहायता करता है। यहाँ सहेजने से आधिकारिक शिकायत या एफआईआर दर्ज नहीं होती।",
+      "ਖਰੜਾ ਸਾਂਝਾ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਤੱਥ ਚੈੱਕ ਕਰੋ। ਵਰਗੀਕਰਨ ਖਰੜਾ ਬਣਾਉਣ ਲਈ ਹੈ। ਇੱਥੇ ਸੰਭਾਲਣ ਨਾਲ ਅਧਿਕਾਰਤ ਸ਼ਿਕਾਇਤ ਜਾਂ ਐੱਫਆਈਆਰ ਦਰਜ ਨਹੀਂ ਹੁੰਦੀ।",
+    ],
+  },
+  privacy: {
+    title: ["Privacy and data handling", "गोपनीयता और डेटा", "ਪਰਦੇਦਾਰੀ ਅਤੇ ਡਾਟਾ"],
+    body: [
+      "Your account stores your name and email. Saved drafts and conversation details allow you to resume and review your complaint. Remove drafts in your complaint list or use your profile to delete your history. Keep passwords, PINs and payment credentials out of incident descriptions.",
+      "आपके खाते में नाम और ईमेल सहेजे जाते हैं। मसौदे और बातचीत सहेजने से आप शिकायत जारी रख सकते हैं। शिकायत सूची से मसौदा या प्रोफ़ाइल से इतिहास हटाएँ। विवरण में पासवर्ड, पिन या भुगतान क्रेडेंशियल न दें।",
+      "ਤੁਹਾਡੇ ਖਾਤੇ ਵਿੱਚ ਨਾਂ ਅਤੇ ਈਮੇਲ ਸੰਭਾਲੇ ਜਾਂਦੇ ਹਨ। ਖਰੜੇ ਤੇ ਗੱਲਬਾਤ ਸੰਭਾਲਣ ਨਾਲ ਤੁਸੀਂ ਸ਼ਿਕਾਇਤ ਜਾਰੀ ਰੱਖ ਸਕਦੇ ਹੋ। ਸ਼ਿਕਾਇਤ ਸੂਚੀ ਤੋਂ ਖਰੜਾ ਜਾਂ ਪ੍ਰੋਫਾਈਲ ਤੋਂ ਇਤਿਹਾਸ ਮਿਟਾਓ। ਵੇਰਵੇ ਵਿੱਚ ਪਾਸਵਰਡ, ਪਿੰਨ ਜਾਂ ਭੁਗਤਾਨ ਕ੍ਰੈਡੈਂਸ਼ੀਅਲ ਨਾ ਦਿਓ।",
+    ],
+    extraParagraphs: [
+      [
+        "Sharing to the public community feed is optional. Visitors see the complaint type, the summary you select and the sharing date. You can remove your post from the complaint review screen.",
+        "सामुदायिक फ़ीड में साझा करना वैकल्पिक है। लोग शिकायत का प्रकार, चुना हुआ सारांश और साझा करने की तारीख देख सकते हैं। शिकायत समीक्षा से पोस्ट हटा सकते हैं।",
+        "ਭਾਈਚਾਰਕ ਫੀਡ ਵਿੱਚ ਸਾਂਝਾ ਕਰਨਾ ਤੁਹਾਡੀ ਚੋਣ ਹੈ। ਲੋਕ ਸ਼ਿਕਾਇਤ ਦੀ ਕਿਸਮ, ਚੁਣਿਆ ਸਾਰ ਅਤੇ ਸਾਂਝਾ ਕਰਨ ਦੀ ਤਾਰੀਖ ਵੇਖ ਸਕਦੇ ਹਨ। ਸ਼ਿਕਾਇਤ ਦੀ ਸਮੀਖਿਆ ਤੋਂ ਪੋਸਟ ਹਟਾ ਸਕਦੇ ਹੋ।",
+      ],
+      [
+        "Admins can look up account names and email addresses to manage Member and Guide editor roles.",
+        "प्रशासक सदस्य और मार्गदर्शिका संपादक भूमिकाएँ प्रबंधित करने के लिए खातों के नाम और ईमेल पते देख सकते हैं।",
+        "ਪ੍ਰਬੰਧਕ ਮੈਂਬਰ ਅਤੇ ਗਾਈਡ ਸੰਪਾਦਕ ਭੂਮਿਕਾਵਾਂ ਦਾ ਪ੍ਰਬੰਧ ਕਰਨ ਲਈ ਖਾਤਿਆਂ ਦੇ ਨਾਂ ਅਤੇ ਈਮੇਲ ਪਤੇ ਵੇਖ ਸਕਦੇ ਹਨ।",
+      ],
+      [
+        "Evidence files and notes are stored with your complaint. Only your signed-in account can retrieve them through CyberSahay. Removing a file, its complaint, or your account removes the associated files from the active database.",
+        "साक्ष्य फ़ाइलें और नोट शिकायत के साथ सहेजे जाते हैं। CyberSahay में आपके साइन इन खाते से ही उन्हें पाया जा सकता है। फ़ाइल, उससे जुड़ी शिकायत या खाता हटाने से संबंधित फ़ाइलें सक्रिय डेटाबेस से हट जाती हैं।",
+        "ਸਬੂਤ ਦੀਆਂ ਫ਼ਾਈਲਾਂ ਅਤੇ ਨੋਟ ਤੁਹਾਡੀ ਸ਼ਿਕਾਇਤ ਨਾਲ ਸੰਭਾਲੇ ਜਾਂਦੇ ਹਨ। CyberSahay ਵਿੱਚ ਤੁਹਾਡੇ ਸਾਈਨ ਇਨ ਖਾਤੇ ਰਾਹੀਂ ਹੀ ਉਹ ਮਿਲ ਸਕਦੇ ਹਨ। ਫ਼ਾਈਲ, ਉਸ ਦੀ ਸ਼ਿਕਾਇਤ ਜਾਂ ਖਾਤਾ ਮਿਟਾਉਣ ਨਾਲ ਸਬੰਧਿਤ ਫ਼ਾਈਲਾਂ ਚਾਲੂ ਡਾਟਾਬੇਸ ਤੋਂ ਮਿਟ ਜਾਂਦੀਆਂ ਹਨ।",
+      ],
+      [
+        "When AI assistance is enabled, the provider receives your message, recent chat context, relevant incident fields and evidence status. Attachment contents and file names stay in CyberSahay. You can also enter incident details manually. A session cookie keeps you signed in.",
+        "एआई सहायता चालू होने पर सेवा को आपका संदेश, हाल की बातचीत, घटना के संबंधित विवरण और सबूतों की स्थिति भेजी जाती है। फ़ाइलों की सामग्री और नाम CyberSahay में रहते हैं। आप विवरण खुद भी दर्ज कर सकते हैं। सत्र कुकी आपको लॉग इन रखती है।",
+        "ਏਆਈ ਸਹਾਇਤਾ ਚਾਲੂ ਹੋਣ ’ਤੇ ਸੇਵਾ ਨੂੰ ਤੁਹਾਡਾ ਸੁਨੇਹਾ, ਹਾਲੀਆ ਗੱਲਬਾਤ, ਘਟਨਾ ਦੇ ਸਬੰਧਤ ਵੇਰਵੇ ਅਤੇ ਸਬੂਤਾਂ ਦੀ ਹਾਲਤ ਭੇਜੀ ਜਾਂਦੀ ਹੈ। ਫ਼ਾਈਲਾਂ ਦੀ ਸਮੱਗਰੀ ਅਤੇ ਨਾਂ CyberSahay ਵਿੱਚ ਰਹਿੰਦੇ ਹਨ। ਤੁਸੀਂ ਵੇਰਵੇ ਖ਼ੁਦ ਵੀ ਦਰਜ ਕਰ ਸਕਦੇ ਹੋ। ਸੈਸ਼ਨ ਕੂਕੀ ਤੁਹਾਨੂੰ ਲਾਗ ਇਨ ਰੱਖਦੀ ਹੈ।",
+      ],
+    ],
+  },
+};

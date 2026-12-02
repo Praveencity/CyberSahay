@@ -38,7 +38,13 @@ export function PendingAttachment({ file, remove, disabled, w }) {
         <Image src={preview} unoptimized width={64} height={64} alt="" />
       )}
       <span role="status">{file.name}</span>
-      <button type="button" className="portal-secondary" disabled={disabled} onClick={remove} aria-label={w("evidenceRemove")}>
+      <button
+        type="button"
+        className="portal-secondary"
+        disabled={disabled}
+        onClick={remove}
+        aria-label={w("evidenceRemove")}
+      >
         <X size={16} aria-hidden="true" />
       </button>
     </div>

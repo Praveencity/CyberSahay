@@ -1,20 +1,33 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUpRight, BookOpen, CircleHelp, Paperclip, PhoneCall, ShieldCheck } from "lucide-react";
-import { financialFraudHelpline, nationalCybercrimePortal, trackCybercrimeReport } from "@/config/reporting";
+import {
+  ArrowDown,
+  ArrowUpRight,
+  BookOpen,
+  CircleHelp,
+  Paperclip,
+  PhoneCall,
+  ShieldCheck,
+} from "lucide-react";
+import { Notice } from "@/components/ui/PortalUI";
+import {
+  financialFraudHelpline,
+  nationalCybercrimePortal,
+  trackCybercrimeReport,
+} from "@/config/reporting";
 import { starters } from "@/config/starters";
 import { label, NOT_APPLICABLE, SKIPPED, UNKNOWN } from "@/lib/complaints/workflow";
-import { Notice } from "../ui/PortalUI";
 
-const special = [UNKNOWN, SKIPPED, NOT_APPLICABLE];
+const specialMarkers = [UNKNOWN, SKIPPED, NOT_APPLICABLE];
+
 const approvedLinks = new Map([
   [nationalCybercrimePortal, nationalCybercrimePortal],
   ["https://www.cybercrime.gov.in", nationalCybercrimePortal],
   ["cybercrime.gov.in", nationalCybercrimePortal],
   ["www.cybercrime.gov.in", nationalCybercrimePortal],
   [trackCybercrimeReport, trackCybercrimeReport],
-  ["tel:" + financialFraudHelpline, "tel:" + financialFraudHelpline],
+  [`tel:${financialFraudHelpline}`, `tel:${financialFraudHelpline}`],
 ]);
 
 const inlinePattern =
@@ -26,13 +39,15 @@ function splitWordChunks(value) {
 
 function tokenizeInline(text) {
   const tokens = [];
-  let previous = 0;
+  let previousIndex = 0;
 
   for (const match of text.matchAll(inlinePattern)) {
-    if (match.index > previous) {
-      const plain = text.slice(previous, match.index);
-      tokens.push({ type: "text", chunks: splitWordChunks(plain), units: splitWordChunks(plain).length });
+    if (match.index > previousIndex) {
+      const plain = text.slice(previousIndex, match.index);
+      const chunks = splitWordChunks(plain);
+      tokens.push({ type: "text", chunks, units: chunks.length });
     }
+
     const [raw, caption, target, bold] = match;
     const candidate = (target || raw).replace(/[.,;!?]+$/, "");
     const href = approvedLinks.get(candidate);
@@ -52,34 +67,46 @@ function tokenizeInline(text) {
       const chunks = splitWordChunks(raw);
       tokens.push({ type: "text", chunks, units: chunks.length });
     }
-    previous = match.index + raw.length;
+
+    previousIndex = match.index + raw.length;
   }
 
-  if (previous < text.length) {
-    const rest = text.slice(previous);
+  if (previousIndex < text.length) {
+    const rest = text.slice(previousIndex);
     const chunks = splitWordChunks(rest);
     tokens.push({ type: "text", chunks, units: chunks.length });
   }
+
   return tokens;
 }
 
 function parseReplyBlocks(text) {
   const blocks = [];
+
   for (const line of text.split(/\r?\n/)) {
     const heading = line.match(/^#{1,6}\s+(.+)$/);
-    const item = line.match(/^\s*([-*•]|\d+[.)])\s+(.+)$/);
+    const listItem = line.match(/^\s*([-*•]|\d+[.)])\s+(.+)$/);
+
     if (heading) {
       blocks.push({ kind: "heading", lines: [tokenizeInline(heading[1])] });
     } else if (line.trim()) {
-      const kind = item ? (/^\d/.test(item[1]) ? "ol" : "ul") : "p";
-      const tokens = tokenizeInline(item ? item[2] : line);
+      let kind = "p";
+      if (listItem) {
+        kind = /^\d/.test(listItem[1]) ? "ol" : "ul";
+      }
+      const tokens = tokenizeInline(listItem ? listItem[2] : line);
       const previous = blocks.at(-1);
-      if (previous?.kind === kind && !previous.closed) previous.lines.push(tokens);
-      else blocks.push({ kind, lines: [tokens] });
-    } else if (blocks.length) {
+
+      if (previous?.kind === kind && !previous.closed) {
+        previous.lines.push(tokens);
+      } else {
+        blocks.push({ kind, lines: [tokens] });
+      }
+    } else if (blocks.length > 0) {
       blocks.at(-1).closed = true;
     }
   }
+
   return blocks;
 }
 
@@ -87,7 +114,9 @@ function countBlockUnits(blocks) {
   let total = 0;
   for (const block of blocks) {
     for (const line of block.lines) {
-      for (const token of line) total += token.units;
+      for (const token of line) {
+        total += token.units;
+      }
     }
   }
   return total;
@@ -95,31 +124,43 @@ function countBlockUnits(blocks) {
 
 function renderInlineTokens(tokens, budget, showCursor) {
   const nodes = [];
-  for (let index = 0; index < tokens.length; index++) {
-    if (budget.remaining <= 0) break;
+
+  for (let index = 0; index < tokens.length; index += 1) {
+    if (budget.remaining <= 0) {
+      break;
+    }
+
     const token = tokens[index];
     if (token.type === "link") {
-      nodes.push(<a href={token.href} key={index}>{token.caption}</a>);
-      if (token.trailing) nodes.push(token.trailing);
+      nodes.push(
+        <a href={token.href} key={index}>
+          {token.caption}
+        </a>
+      );
+      if (token.trailing) {
+        nodes.push(token.trailing);
+      }
       budget.remaining -= 1;
     } else if (token.type === "strong") {
       const slice = token.chunks.slice(0, budget.remaining);
-      if (slice.length) {
+      if (slice.length > 0) {
         nodes.push(<strong key={index}>{slice.join("")}</strong>);
         budget.remaining -= slice.length;
       }
     } else {
       const slice = token.chunks.slice(0, budget.remaining);
-      if (slice.length) {
+      if (slice.length > 0) {
         nodes.push(slice.join(""));
         budget.remaining -= slice.length;
       }
     }
   }
+
   if (showCursor && budget.remaining <= 0 && !budget.cursorPlaced) {
     budget.cursorPlaced = true;
     nodes.push(<span key="cursor" className="reply-cursor" aria-hidden="true" />);
   }
+
   return nodes;
 }
 
@@ -129,30 +170,46 @@ function ReplyText({ text, visibleUnits = Infinity }) {
   const budget = { remaining: visibleUnits, cursorPlaced: false };
   const elements = [];
 
-  for (let blockIndex = 0; blockIndex < blocks.length; blockIndex++) {
-    if (budget.remaining <= 0) break;
-    const { kind, lines } = blocks[blockIndex];
+  for (let blockIndex = 0; blockIndex < blocks.length; blockIndex += 1) {
+    if (budget.remaining <= 0) {
+      break;
+    }
 
+    const { kind, lines } = blocks[blockIndex];
     if (kind === "heading") {
       const content = renderInlineTokens(lines[0], budget, isProgressive);
-      if (content.length) elements.push(<h3 key={blockIndex}>{content}</h3>);
+      if (content.length > 0) {
+        elements.push(<h3 key={blockIndex}>{content}</h3>);
+      }
     } else if (kind === "p") {
       const paragraphNodes = [];
-      for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
-        if (budget.remaining <= 0) break;
-        if (lineIndex > 0) paragraphNodes.push("\n");
+      for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+        if (budget.remaining <= 0) {
+          break;
+        }
+        if (lineIndex > 0) {
+          paragraphNodes.push("\n");
+        }
         paragraphNodes.push(...renderInlineTokens(lines[lineIndex], budget, isProgressive));
       }
-      if (paragraphNodes.length) elements.push(<p key={blockIndex}>{paragraphNodes}</p>);
-    } else {
-      const List = kind;
-      const items = [];
-      for (let itemIndex = 0; itemIndex < lines.length; itemIndex++) {
-        if (budget.remaining <= 0) break;
-        const itemContent = renderInlineTokens(lines[itemIndex], budget, isProgressive);
-        if (itemContent.length) items.push(<li key={itemIndex}>{itemContent}</li>);
+      if (paragraphNodes.length > 0) {
+        elements.push(<p key={blockIndex}>{paragraphNodes}</p>);
       }
-      if (items.length) elements.push(<List key={blockIndex}>{items}</List>);
+    } else {
+      const ListTag = kind;
+      const items = [];
+      for (let itemIndex = 0; itemIndex < lines.length; itemIndex += 1) {
+        if (budget.remaining <= 0) {
+          break;
+        }
+        const itemContent = renderInlineTokens(lines[itemIndex], budget, isProgressive);
+        if (itemContent.length > 0) {
+          items.push(<li key={itemIndex}>{itemContent}</li>);
+        }
+      }
+      if (items.length > 0) {
+        elements.push(<ListTag key={blockIndex}>{items}</ListTag>);
+      }
     }
   }
 
@@ -160,17 +217,37 @@ function ReplyText({ text, visibleUnits = Infinity }) {
 }
 
 export default function ChatMessages({
-  conversationKey = "new", loadingDraft, loadError, onRetryLoad, starting, messages = [], pending, language, text,
-  canChooseStarter, locked, onSelectStarter, onReporting, suggestedStarter, suggestions, canSkip, notApplicableLabel, onSend, w,
+  conversationKey = "new",
+  loadingDraft,
+  loadError,
+  onRetryLoad,
+  starting,
+  messages = [],
+  pending,
+  language,
+  text,
+  canChooseStarter,
+  locked,
+  onSelectStarter,
+  onReporting,
+  suggestedStarter,
+  suggestions,
+  canSkip,
+  notApplicableLabel,
+  onSend,
+  w,
 }) {
-  const feed = useRef(null);
-  const atLatest = useRef(true);
-  const wasPending = useRef(false);
-  const completedKeys = useRef(new Set());
-  const prevState = useRef({ key: conversationKey, count: loadingDraft ? null : messages.length });
+  const feedRef = useRef(null);
+  const atLatestRef = useRef(true);
+  const wasPendingRef = useRef(false);
+  const completedKeysRef = useRef(new Set());
+  const prevStateRef = useRef({
+    key: conversationKey,
+    count: loadingDraft ? null : messages.length,
+  });
 
   const [baselineCount, setBaselineCount] = useState(loadingDraft ? null : messages.length);
-  const [readingHistory, setReadingHistory] = useState(false);
+  const [isReadingHistory, setIsReadingHistory] = useState(false);
   const [writing, setWriting] = useState(null);
   const writingKey = writing?.key || "";
 
@@ -182,124 +259,195 @@ export default function ChatMessages({
 
   // Start progressive writing only when a new assistant reply arrives during the active conversation.
   useEffect(() => {
-    if (prevState.current.key !== conversationKey) {
-      prevState.current = { key: conversationKey, count: loadingDraft ? null : messages.length };
-      completedKeys.current.clear();
+    if (prevStateRef.current.key !== conversationKey) {
+      prevStateRef.current = {
+        key: conversationKey,
+        count: loadingDraft ? null : messages.length,
+      };
+      completedKeysRef.current.clear();
       setWriting(null);
       return;
     }
+
     if (loadingDraft) {
-      prevState.current = { key: conversationKey, count: null };
+      prevStateRef.current = { key: conversationKey, count: null };
       setWriting(null);
       return;
     }
-    const previousCount = prevState.current.count;
-    prevState.current = { key: conversationKey, count: messages.length };
-    if (previousCount === null || messages.length <= previousCount) return;
+
+    const previousCount = prevStateRef.current.count;
+    prevStateRef.current = { key: conversationKey, count: messages.length };
+    if (previousCount === null || messages.length <= previousCount) {
+      return;
+    }
 
     const lastIndex = messages.length - 1;
     const lastMessage = messages[lastIndex];
     const messageKey = `${conversationKey}:${lastIndex}`;
-    if (lastMessage?.role !== "assistant" || completedKeys.current.has(messageKey)) return;
+    if (lastMessage?.role !== "assistant" || completedKeysRef.current.has(messageKey)) {
+      return;
+    }
 
-    const fullText = special.includes(lastMessage.text) ? label(lastMessage.text, language) : (lastMessage.text || "");
-    const reducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const fullText = specialMarkers.includes(lastMessage.text)
+      ? label(lastMessage.text, language)
+      : lastMessage.text || "";
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const totalUnits = countBlockUnits(parseReplyBlocks(fullText));
 
     if (reducedMotion || totalUnits <= 2) {
-      completedKeys.current.add(messageKey);
+      completedKeysRef.current.add(messageKey);
       return;
     }
 
     const step = Math.max(1, Math.ceil(totalUnits / 34));
-    setWriting({ key: messageKey, fullText, visibleUnits: Math.min(totalUnits, step), totalUnits, step });
+    setWriting({
+      key: messageKey,
+      fullText,
+      visibleUnits: Math.min(totalUnits, step),
+      totalUnits,
+      step,
+    });
   }, [conversationKey, loadingDraft, messages, language]);
 
-  // Complete active progressive rendering if user sends another message or leaves.
+  // Complete active progressive rendering if the user sends another message or leaves.
   useEffect(() => {
     if (pending && writingKey) {
-      completedKeys.current.add(writingKey);
+      completedKeysRef.current.add(writingKey);
       setWriting(null);
     }
   }, [pending, writingKey]);
 
-  // Advance progressive text chunks at a fast, natural pace with clean timer teardown.
+  // Advance progressive text chunks at a steady pace with clean timer teardown.
   useEffect(() => {
-    if (!writingKey) return;
+    if (!writingKey) {
+      return undefined;
+    }
+
     const timer = window.setInterval(() => {
       setWriting((current) => {
-        if (!current) return null;
+        if (!current) {
+          return null;
+        }
         const nextUnits = current.visibleUnits + current.step;
         if (nextUnits >= current.totalUnits) {
-          completedKeys.current.add(current.key);
+          completedKeysRef.current.add(current.key);
           return null;
         }
         return { ...current, visibleUnits: nextUnits };
       });
     }, 28);
+
     return () => window.clearInterval(timer);
   }, [writingKey]);
 
   useLayoutEffect(() => {
-    if (pending && !wasPending.current) atLatest.current = true;
-    wasPending.current = Boolean(pending);
-    if (!atLatest.current || !feed.current) return;
+    if (pending && !wasPendingRef.current) {
+      atLatestRef.current = true;
+    }
+    wasPendingRef.current = Boolean(pending);
+
+    if (!atLatestRef.current || !feedRef.current) {
+      return undefined;
+    }
+
     const frame = requestAnimationFrame(() => {
-      if (atLatest.current && feed.current) feed.current.scrollTop = feed.current.scrollHeight;
+      if (atLatestRef.current && feedRef.current) {
+        feedRef.current.scrollTop = feedRef.current.scrollHeight;
+      }
     });
+
     return () => cancelAnimationFrame(frame);
   }, [messages.length, pending, writing?.visibleUnits, suggestions?.length, canSkip]);
 
   function finishWriting() {
-    if (!writing) return;
-    completedKeys.current.add(writing.key);
+    if (!writing) {
+      return;
+    }
+    completedKeysRef.current.add(writing.key);
     setWriting(null);
   }
 
-  function jumpToLatest() {
-    const log = feed.current;
-    if (!log) return;
+  function handleJumpToLatest() {
+    const log = feedRef.current;
+    if (!log) {
+      return;
+    }
     log.focus({ preventScroll: true });
     log.scrollTop = log.scrollHeight;
-    atLatest.current = true;
-    setReadingHistory(false);
+    atLatestRef.current = true;
+    setIsReadingHistory(false);
+  }
+
+  function handleFeedScroll(event) {
+    const log = event.currentTarget;
+    const isNearBottom = log.scrollHeight - log.clientHeight - log.scrollTop <= 40;
+    atLatestRef.current = isNearBottom;
+    setIsReadingHistory(!isNearBottom);
   }
 
   function submitSuggestion(value) {
-    atLatest.current = true;
+    atLatestRef.current = true;
     onSend(value);
   }
 
   const isWriting = Boolean(writing);
+  const showQuickSuggestions =
+    !locked &&
+    !isWriting &&
+    !text.trim() &&
+    !pending &&
+    (suggestions?.length > 0 || canSkip);
 
   function renderMessage(entry, index) {
-    const mine = entry.role?.toLowerCase() === "user";
-    const body = special.includes(entry.text) ? label(entry.text, language) : entry.text;
+    const isMine = entry.role?.toLowerCase() === "user";
+    const body = specialMarkers.includes(entry.text) ? label(entry.text, language) : entry.text;
     const isNew = Boolean(entry.pending) || (baselineCount !== null && index >= baselineCount);
     const messageKey = `${conversationKey}:${index}`;
-    const animatingThis = Boolean(writing && writing.key === messageKey);
+    const isAnimating = Boolean(writing && writing.key === messageKey);
 
     return (
-      <article key={entry.id || index} className={"chat-message" + (mine ? " mine" : "")}
-        data-pending={entry.pending || undefined} data-enter={isNew ? "true" : undefined}>
-        <span className="sr-only">{w(mine ? "you" : "assistant")}</span>
-        {!mine && <span className="chat-avatar" aria-hidden="true"><ShieldCheck size={17} /></span>}
+      <article
+        key={entry.id || index}
+        className={`chat-message${isMine ? " mine" : ""}`}
+        data-pending={entry.pending || undefined}
+        data-enter={isNew ? "true" : undefined}
+      >
+        <span className="sr-only">{w(isMine ? "you" : "assistant")}</span>
+
+        {!isMine && (
+          <span className="chat-avatar" aria-hidden="true">
+            <ShieldCheck size={17} />
+          </span>
+        )}
+
         <div className="chat-message-content">
-          {mine ? (
+          {isMine ? (
             body && <p>{body}</p>
           ) : (
-            <div aria-hidden={animatingThis || undefined}>
-              <ReplyText text={body || ""} visibleUnits={animatingThis ? writing.visibleUnits : Infinity} />
+            <div aria-hidden={isAnimating || undefined}>
+              <ReplyText
+                text={body || ""}
+                visibleUnits={isAnimating ? writing.visibleUnits : Infinity}
+              />
             </div>
           )}
-          {animatingThis && (
+
+          {isAnimating && (
             <div className="reply-writing-controls">
               <button type="button" className="reply-reveal-btn" onClick={finishWriting}>
                 {w("showFullResponse")}
               </button>
             </div>
           )}
-          {entry.attachment && <p className="chat-message-file"><Paperclip size={14} aria-hidden="true" />{entry.attachment.name}</p>}
+
+          {entry.attachment && (
+            <p className="chat-message-file">
+              <Paperclip size={14} aria-hidden="true" />
+              {entry.attachment.name}
+            </p>
+          )}
         </div>
       </article>
     );
@@ -307,23 +455,36 @@ export default function ChatMessages({
 
   return (
     <div className="conversation-message-area">
-      <div ref={feed} className="conversation-feed" role="region" aria-label={w("transcript")} tabIndex={0}
-        onScroll={({ currentTarget: log }) => {
-          const nearBottom = log.scrollHeight - log.clientHeight - log.scrollTop <= 40;
-          atLatest.current = nearBottom;
-          setReadingHistory(!nearBottom);
-        }}>
-        <div className={"chat-content" + (starting ? " chat-content-welcome" : "")}>
+      <div
+        ref={feedRef}
+        className="conversation-feed"
+        role="region"
+        aria-label={w("transcript")}
+        tabIndex={0}
+        onScroll={handleFeedScroll}
+      >
+        <div className={`chat-content${starting ? " chat-content-welcome" : ""}`}>
           <Notice error={loadError} onRetry={onRetryLoad} />
+
           {loadingDraft && !loadError && <p role="status">{w("loading")}</p>}
+
           {starting && (
             <div className="chat-introduction">
               <div className="chat-welcome-head">
-                <span className="chat-welcome-icon"><ShieldCheck size={22} aria-hidden="true" /></span>
+                <span className="chat-welcome-icon">
+                  <ShieldCheck size={22} aria-hidden="true" />
+                </span>
                 <h2>{w("incidentWelcome")}</h2>
               </div>
+
               <p>{w("workspaceWelcome")}</p>
-              {suggestedStarter && <p id="guide-starter-suggestion" className="chat-starter-note">{w("guideStarterSuggestion")}</p>}
+
+              {suggestedStarter && (
+                <p id="guide-starter-suggestion" className="chat-starter-note">
+                  {w("guideStarterSuggestion")}
+                </p>
+              )}
+
               <div className="chat-starters">
                 {starters.map(({ id, Icon, title, description, prompt }) => (
                   <button
@@ -345,14 +506,19 @@ export default function ChatMessages({
                   </button>
                 ))}
               </div>
+
               <div className="chat-welcome-guidance">
-                <a href={"tel:" + financialFraudHelpline}>
-                  <PhoneCall size={14} aria-hidden="true" />{w("callFinancialHelpline")}
+                <a href={`tel:${financialFraudHelpline}`}>
+                  <PhoneCall size={14} aria-hidden="true" />
+                  {w("callFinancialHelpline")}
                 </a>
-                <a href={nationalCybercrimePortal} target="_blank" rel="noopener noreferrer">{w("homeOfficial")}</a>
+                <a href={nationalCybercrimePortal} target="_blank" rel="noopener noreferrer">
+                  {w("homeOfficial")}
+                </a>
                 {onReporting && (
                   <button type="button" onClick={onReporting}>
-                    <BookOpen size={14} aria-hidden="true" />{w("reportingGuide")}
+                    <BookOpen size={14} aria-hidden="true" />
+                    {w("reportingGuide")}
                   </button>
                 )}
               </div>
@@ -363,34 +529,68 @@ export default function ChatMessages({
             {messages.map(renderMessage)}
             {pending && renderMessage({ role: "user", ...pending, pending: true }, messages.length)}
           </div>
-          {pending && <div className="reply-pending" role="status">
-            <span className="chat-avatar" aria-hidden="true"><ShieldCheck size={17} /></span>
-            <span>{w(pending.attachment ? "sendingEvidence" : "preparingReply")}</span>
-            <span className="reply-dots" aria-hidden="true"><span /><span /><span /></span>
-          </div>}
-          {!locked && !isWriting && !text.trim() && !pending && (suggestions?.length > 0 || canSkip) && (
+
+          {pending && (
+            <div className="reply-pending" role="status">
+              <span className="chat-avatar" aria-hidden="true">
+                <ShieldCheck size={17} />
+              </span>
+              <span>{w(pending.attachment ? "sendingEvidence" : "preparingReply")}</span>
+              <span className="reply-dots" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+            </div>
+          )}
+
+          {showQuickSuggestions && (
             <div className="chat-suggested" role="group" aria-label={w("replyOptions")}>
               {suggestions?.map((value) => (
-                <button type="button" key={value} onClick={() => submitSuggestion(value)}>{value}</button>
-              ))}
-              {canSkip && <>
-                <button type="button" className="chat-suggested-general" onClick={() => submitSuggestion(SKIPPED)}>{w("skip")}</button>
-                <button type="button" className="chat-suggested-general" onClick={() => submitSuggestion(UNKNOWN)}>
-                  <CircleHelp size={14} aria-hidden="true" />{w("unknown")}
+                <button type="button" key={value} onClick={() => submitSuggestion(value)}>
+                  {value}
                 </button>
-                {notApplicableLabel && (
-                  <button type="button" className="chat-suggested-general" onClick={() => submitSuggestion(NOT_APPLICABLE)}>
-                    {notApplicableLabel}
+              ))}
+
+              {canSkip && (
+                <>
+                  <button
+                    type="button"
+                    className="chat-suggested-general"
+                    onClick={() => submitSuggestion(SKIPPED)}
+                  >
+                    {w("skip")}
                   </button>
-                )}
-              </>}
+                  <button
+                    type="button"
+                    className="chat-suggested-general"
+                    onClick={() => submitSuggestion(UNKNOWN)}
+                  >
+                    <CircleHelp size={14} aria-hidden="true" />
+                    {w("unknown")}
+                  </button>
+                  {notApplicableLabel && (
+                    <button
+                      type="button"
+                      className="chat-suggested-general"
+                      onClick={() => submitSuggestion(NOT_APPLICABLE)}
+                    >
+                      {notApplicableLabel}
+                    </button>
+                  )}
+                </>
+              )}
             </div>
           )}
         </div>
       </div>
-      {readingHistory && <button type="button" className="conversation-latest" onClick={jumpToLatest}>
-        <ArrowDown size={16} aria-hidden="true" />{w("latestMessages")}
-      </button>}
+
+      {isReadingHistory && (
+        <button type="button" className="conversation-latest" onClick={handleJumpToLatest}>
+          <ArrowDown size={16} aria-hidden="true" />
+          {w("latestMessages")}
+        </button>
+      )}
     </div>
   );
 }
