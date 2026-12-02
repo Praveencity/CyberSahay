@@ -7,7 +7,7 @@ import { evidenceFilename } from "@/config/evidence";
 import { starters } from "@/config/starters";
 import { useResource } from "@/hooks/useResource";
 import { api } from "@/lib/api";
-import { sensitive } from "@/lib/complaints/workflow";
+import { sensitive, isRequired, label, NOT_APPLICABLE } from "@/lib/complaints/workflow";
 import { useText } from "@/hooks/useText";
 import ChatHistory from "./ChatHistory";
 import ChatInput from "./ChatInput";
@@ -345,7 +345,7 @@ export default function ComplaintAssistant({ initialId, initialStarter, suggeste
           <button type="button" onClick={() => openDetails("actions")}>{w("viewUrgentActions")}</button>
         </div>}
 
-        <ChatMessages loadingDraft={loadingDraft} loadError={existing.error} onRetryLoad={existing.reload}
+        <ChatMessages conversationKey={draftKey} loadingDraft={loadingDraft} loadError={existing.error} onRetryLoad={existing.reload}
           starting={starting} messages={currentComplaint?.messages} pending={pending} language={language}
           text={text} canChooseStarter={canChooseStarter} locked={locked}
           suggestedStarter={suggestedStarter} onReporting={openReporting}
@@ -355,7 +355,9 @@ export default function ComplaintAssistant({ initialId, initialStarter, suggeste
             composerRef.current?.focus({ preventScroll: true });
           }}
           suggestions={matchingReply && !attachment ? lastReply.suggestions : undefined}
-          canSkip={Boolean(matchingReply && !attachment && lastReply.field)} onSend={send} w={w} />
+          canSkip={Boolean(matchingReply && !attachment && lastReply.field)}
+          notApplicableLabel={matchingReply && !attachment && lastReply.field && !isRequired(lastReply.field) ? label(NOT_APPLICABLE, language) : ""}
+          onSend={send} w={w} />
 
         <ChatInput composerRef={composerRef} text={text} onChangeText={updateText} files={files}
           attachment={attachment} onAttachment={updateAttachment} busy={busy} locked={locked} conflict={conflict}

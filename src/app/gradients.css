@@ -1,0 +1,107 @@
+/* Shared atmospheric gradient tokens, seamless keyframes, and reduced-motion fallbacks. */
+
+:root {
+  --grad-midnight: #160C2D;
+  --grad-deep-violet: #32175C;
+  --grad-royal: #6038B5;
+  --grad-electric: #7951D0;
+  --grad-indigo: #3730A3;
+  --grad-lavender: #B7A0F5;
+  --grad-gold: #F5C565;
+
+  --grad-emerald-deep: #064E3B;
+  --grad-teal-deep: #115E59;
+  --grad-teal-rich: #087F70;
+  --grad-teal-bright: #0D9488;
+}
+
+/* Closed-loop transform/opacity keyframes: 0% and 100% match so cycles never jump. */
+@keyframes mesh-drift-primary {
+  0%, 100% {
+    transform: translate3d(0%, 0%, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(4%, -4.5%, 0) scale(1.06);
+  }
+  66% {
+    transform: translate3d(-4.5%, 3.5%, 0) scale(0.97);
+  }
+}
+
+@keyframes mesh-drift-secondary {
+  0%, 100% {
+    transform: translate3d(0%, 0%, 0) scale(1) rotate(0deg);
+  }
+  36% {
+    transform: translate3d(-5%, 4%, 0) scale(1.07) rotate(2.5deg);
+  }
+  72% {
+    transform: translate3d(4.5%, -3.5%, 0) scale(0.96) rotate(-2.5deg);
+  }
+}
+
+@keyframes mesh-ambient-drift {
+  0%, 100% {
+    transform: translate3d(0%, 0%, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(3%, -2.5%, 0) scale(1.06);
+    opacity: 0.96;
+  }
+}
+
+@keyframes aurora-sway-a {
+  0%, 100% {
+    transform: translate3d(-2.5%, 2%, 0) scale(1) rotate(-3deg);
+  }
+  50% {
+    transform: translate3d(3.5%, -3.5%, 0) scale(1.08) rotate(3deg);
+  }
+}
+
+@keyframes aurora-sway-b {
+  0%, 100% {
+    transform: translate3d(2.5%, -2%, 0) scale(1.04) rotate(2.5deg);
+  }
+  50% {
+    transform: translate3d(-3.5%, 3%, 0) scale(0.97) rotate(-3deg);
+  }
+}
+
+/* Reusable pointer-safe backdrop layer helper */
+.gradient-layer {
+  position: absolute;
+  inset: -24%;
+  pointer-events: none;
+  user-select: none;
+  z-index: -1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gradient-animate-primary {
+    will-change: transform;
+    animation: mesh-drift-primary 15s ease-in-out infinite;
+  }
+
+  .gradient-animate-secondary {
+    will-change: transform;
+    animation: mesh-drift-secondary 22s ease-in-out infinite;
+  }
+
+  .gradient-animate-ambient {
+    will-change: transform, opacity;
+    animation: mesh-ambient-drift 30s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gradient-layer,
+  .gradient-animate-primary,
+  .gradient-animate-secondary,
+  .gradient-animate-ambient {
+    animation: none !important;
+    transform: none !important;
+    will-change: auto;
+  }
+}

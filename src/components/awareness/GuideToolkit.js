@@ -34,6 +34,11 @@ const advice = {
   ],
 };
 
+export function toolkitWordCount(group, t) {
+  const entries = advice[group] || [];
+  return entries.map((item) => t(...item)).join(" ").trim().split(/\s+/u).filter(Boolean).length;
+}
+
 export default function GuideToolkit({ group, t }) {
   const [title, description, ...items] = advice[group];
   // The checklist belongs to this guide view and lives in React state.

@@ -43,7 +43,7 @@ const steps = {
 // Choose response steps for the current guide category or the library overview.
 export function SafetyDiagram({ t, group = "overview" }) {
   return (
-    <ol className="safety-diagram" role="list">
+    <ol className="safety-diagram" role="list" data-stagger>
       {steps[group].map(([Icon, ...label]) => (
         <li key={label[0]}>
           <span><Icon size={22} aria-hidden="true" /></span>

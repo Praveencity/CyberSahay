@@ -1,159 +1,310 @@
 "use client";
 
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 if (typeof window !== "undefined") gsap.registerPlugin(ScrollTrigger);
 
-const phaseStops = [0, .19, .44, .62, .84];
+const phaseStops = [0, 0.16, 0.38, 0.66, 0.84];
 
-// Convert screen coordinates to coordinates inside the demo, even while its parent scales.
-function tokenPosition(element, layer) {
+// Convert element screen coordinates into coordinates relative to .story-flight-layer.
+function tokenPosition(element, layer, chip, alignLeft = false) {
   const box = element.getBoundingClientRect();
   const bounds = layer.getBoundingClientRect();
-  const scale = bounds.width / layer.offsetWidth || 1;
+  const scaleX = bounds.width / (layer.offsetWidth || bounds.width) || 1;
+  const scaleY = bounds.height / (layer.offsetHeight || bounds.height) || 1;
+  const chipWidth = chip ? chip.offsetWidth : box.width / scaleX;
+  const chipHeight = chip ? chip.offsetHeight : box.height / scaleY;
   return {
-    x: (box.left - bounds.left) / scale + (box.width / scale - element.offsetWidth) / 2,
-    y: (box.top - bounds.top) / scale,
+    x: alignLeft
+      ? (box.left - bounds.left) / scaleX
+      : (box.left - bounds.left) / scaleX + (box.width / scaleX - chipWidth) / 2,
+    y: (box.top - bounds.top) / scaleY + (box.height / scaleY - chipHeight) / 2,
   };
 }
 
-// The sticky runway is only space for native scrolling. ScrollTrigger maps it to a timeline
-// from 0 to 1. All transforms reverse with scroll, and GSAP reverts them on layout changes.
-export function useHomepageMotion(homeRef) {
+// Natural vertical scroll animations and scroll-driven transitions.
+// The hero and walkthrough share one continuous aurora band without pinning.
+export function useHomepageMotion(homeRef, lang) {
+  useEffect(() => {
+    if (!homeRef.current) return;
+    const frame = requestAnimationFrame(() => ScrollTrigger.refresh());
+    return () => cancelAnimationFrame(frame);
+  }, [homeRef, lang]);
+
   useLayoutEffect(() => {
     const root = homeRef.current;
     if (!root) return;
-    const media = gsap.matchMedia();
+    let media;
+    let cancelled = false;
 
-    media.add("(min-width: 1100px) and (min-height: 720px) and (prefers-reduced-motion: no-preference)", () => {
-      const find = (selector) => root.querySelector(selector);
-      const all = (selector) => Array.from(root.querySelectorAll(selector));
-      const mast = document.querySelector(".mast");
-      const hero = find(".home-hero");
-      const copy = find(".home-hero-copy");
-      const demo = find(".home-demo");
-      const runway = find(".story-runway");
-      const layer = find(".story-flight-layer");
-      let refreshFrame = 0;
-      let active = true;
-      const headerHeight = () => mast?.offsetHeight || 68;
-      root.style.setProperty("--story-top", headerHeight() + "px");
-      root.dataset.storyMotion = "";
+    function setup() {
+      if (cancelled) return;
+      media = gsap.matchMedia();
 
-      // One scene carries the same demo from the hero through the conversation and draft.
-      const story = gsap.timeline({
-        defaults: { ease: "none" },
-        scrollTrigger: {
-          trigger: find(".home-journey"),
-          start: () => "top " + headerHeight() + "px",
-          end: () => "+=" + runway.offsetHeight,
-          scrub: true,
-          invalidateOnRefresh: true,
-          onUpdate(trigger) {
-            const phase = phaseStops.findLastIndex((stop) => trigger.progress >= stop);
-            demo.dataset.beat = phase;
+      media.add("(prefers-reduced-motion: no-preference)", () => {
+        const find = (selector) => root.querySelector(selector);
+        const all = (selector) => Array.from(root.querySelectorAll(selector));
+        const demoSection = find(".home-demo-section");
+        const demo = find(".home-demo");
+        const spotlight = find(".story-spotlight");
+        const process = find(".home-process");
+        const awareness = find(".home-awareness-band");
+        const assembly = find(".home-assembly");
+
+        root.dataset.demoMotion = "";
+
+        if (demoSection && demo) {
+          const story = gsap.timeline({
+            defaults: { ease: "none" },
+            scrollTrigger: {
+              trigger: demoSection,
+              start: "top 82%",
+              end: "bottom 42%",
+              scrub: true,
+              invalidateOnRefresh: true,
+              onUpdate(trigger) {
+                const phase = phaseStops.findLastIndex((stop) => trigger.progress >= stop);
+                demo.dataset.beat = phase;
+              },
+            },
+          });
+
+          story
+            .fromTo(find(".story-progress span"), { scaleX: 0 }, { scaleX: 1, duration: 1 }, 0)
+            .fromTo(
+              find(".home-demo-header h2 > span"),
+              { yPercent: 26 },
+              { yPercent: 0, duration: 0.14, ease: "power2.out" },
+              0,
+            )
+            .fromTo(
+              spotlight,
+              { xPercent: -4, yPercent: 3, scale: 0.96, opacity: 0.7 },
+              { xPercent: 4, yPercent: -3, scale: 1.03, opacity: 0.92, duration: 0.5, ease: "power1.inOut" },
+              0,
+            )
+            .to(spotlight, { xPercent: 0, yPercent: 2, scale: 1, opacity: 0.84, duration: 0.5, ease: "power1.inOut" }, 0.5)
+            // Stage 1: Highlight incident facts inside the original message.
+            .to(all(".story-token"), { backgroundColor: "#F5C565", color: "#211334", duration: 0.07, stagger: 0.025 }, 0.08)
+            // Stage 2-3: Suggested category, follow-up exchange, and supporting evidence.
+            .fromTo(find(".story-category"), { autoAlpha: 0, y: 5 }, { autoAlpha: 1, y: 0, duration: 0.06, ease: "power1.out" }, 0.39)
+            .fromTo(find(".story-followup > p:first-child"), { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.06, ease: "power1.out" }, 0.45)
+            .fromTo(find(".story-answer"), { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.06, ease: "power1.out" }, 0.51)
+            .fromTo(find(".story-evidence"), { autoAlpha: 0, y: 5 }, { autoAlpha: 1, y: 0, duration: 0.06, ease: "power1.out" }, 0.57)
+            // Stage 3-4: Reveal concise draft preview parts and final review controls.
+            .fromTo(
+              all(".story-paper .story-draft-part:not(.assembly-controls)"),
+              { autoAlpha: 0, y: 8 },
+              { autoAlpha: 1, y: 0, stagger: 0.032, duration: 0.06, ease: "power1.out" },
+              0.7,
+            )
+            .fromTo(
+              find(".story-paper .assembly-controls"),
+              { autoAlpha: 0, y: 6 },
+              { autoAlpha: 1, y: 0, duration: 0.07, ease: "power1.out" },
+              0.84,
+            );
+        }
+
+        // Scroll-driven background palette transitions across lower sections.
+        if (process) {
+          gsap.fromTo(
+            process,
+            { backgroundColor: "#E5DCF9" },
+            {
+              backgroundColor: "#F4F0FC",
+              ease: "none",
+              scrollTrigger: { trigger: process, start: "top 85%", end: "bottom 25%", scrub: true },
+            },
+          );
+        }
+        if (awareness) {
+          gsap
+            .timeline({
+              scrollTrigger: { trigger: awareness, start: "top 85%", end: "bottom 20%", scrub: true },
+            })
+            .fromTo(awareness, { backgroundColor: "#064E3B" }, { backgroundColor: "#0B6658", duration: 0.5, ease: "none" })
+            .to(awareness, { backgroundColor: "#064E3B", duration: 0.5, ease: "none" });
+        }
+        if (assembly) {
+          gsap.fromTo(
+            assembly,
+            { backgroundColor: "#2D1658" },
+            {
+              backgroundColor: "#160C2D",
+              ease: "none",
+              scrollTrigger: { trigger: assembly, start: "top 85%", end: "bottom 35%", scrub: true },
+            },
+          );
+        }
+
+        let refreshFrame = 0;
+        let lastSize = "";
+        const scheduleRefresh = () => {
+          if (cancelled || !demoSection) return;
+          cancelAnimationFrame(refreshFrame);
+          refreshFrame = requestAnimationFrame(() => ScrollTrigger.refresh());
+        };
+        const refreshOnResize = () => {
+          if (cancelled || !demoSection) return;
+          const nextSize = `${demoSection.offsetWidth}x${demoSection.offsetHeight}`;
+          if (lastSize && nextSize === lastSize) return;
+          lastSize = nextSize;
+          scheduleRefresh();
+        };
+        const sizes = new ResizeObserver(refreshOnResize);
+        if (demoSection) {
+          lastSize = `${demoSection.offsetWidth}x${demoSection.offsetHeight}`;
+          sizes.observe(demoSection);
+        }
+
+        return () => {
+          sizes.disconnect();
+          cancelAnimationFrame(refreshFrame);
+          root.removeAttribute("data-demo-motion");
+          if (demo) demo.dataset.beat = "0";
+        };
+      });
+
+      // Two-pane flight extraction and right-column summary-to-draft morph revert cleanly on mobile.
+      media.add("(min-width: 721px) and (prefers-reduced-motion: no-preference)", () => {
+        const find = (selector) => root.querySelector(selector);
+        const all = (selector) => Array.from(root.querySelectorAll(selector));
+        const demoSection = find(".home-demo-section");
+        const layer = find(".story-flight-layer");
+        const factsPane = find(".story-pane-facts");
+        const draftPane = find(".story-pane-draft");
+        if (!demoSection) return;
+
+        const twoPane = gsap.timeline({
+          defaults: { ease: "none" },
+          scrollTrigger: {
+            trigger: demoSection,
+            start: "top 82%",
+            end: "bottom 42%",
+            scrub: true,
+            invalidateOnRefresh: true,
           },
-        },
-      });
-      story
-        .fromTo(find(".story-progress span"), { scaleX: 0 }, { scaleX: 1, duration: 1 }, 0)
-        .to(copy, { x: -54, y: -24, autoAlpha: 0, duration: .22 }, .01)
-        .to(find(".home-feature"), { backgroundColor: "#eeebf5", duration: .37 }, 0)
-        .to(demo, {
-          x: () => (hero.clientWidth - demo.offsetWidth) / 2 - demo.offsetLeft,
-          scale: () => Math.min(1.24, (hero.clientHeight - 36) / demo.offsetHeight),
-          duration: .30, ease: "power2.inOut",
-        }, .035)
-        .to(all(".story-token"), { backgroundColor: "#ffda8d", color: "#231334", duration: .083, stagger: .026 }, .13)
-        .fromTo(find(".story-category"), { opacity: 0 }, { opacity: 1, duration: .06 }, .39)
-        .fromTo(find(".story-followup > p:first-child"), { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: .08 }, .43)
-        .fromTo(find(".story-answer"), { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: .07 }, .51)
-        .fromTo(find(".story-evidence"), { opacity: 0 }, { opacity: 1, duration: .06 }, .54)
-        .to(find(".story-canvas"), { scale: .96, opacity: 0, duration: .19 }, .62)
-        .fromTo(find(".story-pane-draft"), { clipPath: "inset(0 0 0 100%)", x: 24 }, {
-          clipPath: "inset(0 0 0 0%)", x: 0, duration: .20, ease: "power2.inOut",
-        }, .62)
-        .fromTo(all(".story-paper .assembly-part"), { opacity: 0, y: 16 }, {
-          opacity: 1, y: 0, stagger: .026, duration: .075,
-        }, .72);
-
-      // The real message and fact slots remain readable. Their aria-hidden twins only fly
-      // between those exact positions and are measured again when typography or size changes.
-      all(".story-flight-chip").forEach((chip, index) => {
-        const key = chip.dataset.flightToken;
-        const source = find(`[data-token="${key}"]`);
-        const target = find(`[data-target-token="${key}"]`);
-        if (!source || !target) return;
-        const start = .21 + index * .04;
-        story
-          .fromTo(chip, {
-            x: () => tokenPosition(source, layer).x,
-            y: () => tokenPosition(source, layer).y,
-            opacity: 0,
-          }, {
-            x: () => tokenPosition(target, layer).x,
-            y: () => tokenPosition(target, layer).y,
-            opacity: 1, duration: .14, ease: "power1.inOut",
-          }, start)
-          .to(chip, { opacity: 0, duration: .025 }, start + .14)
-          .fromTo(target, { opacity: 0 }, { opacity: 1, duration: .04 }, start + .127);
-      });
-
-      const cards = all(".home-topic-grid .home-card");
-      cards.slice(0, -1).forEach((card, index) => {
-        gsap.to(card, {
-          scale: .94, y: -16, ease: "none",
-          scrollTrigger: { trigger: cards[index + 1], start: "top 54%", end: "top 22%", scrub: true },
         });
+
+        // Keep total timeline duration = 1 so timings match the main story timeline.
+        twoPane.to({}, { duration: 1 }, 0);
+
+        if (layer) {
+          all(".story-flight-chip").forEach((chip, index) => {
+            const key = chip.dataset.flightToken;
+            const source = find(`[data-token="${key}"]`);
+            const target = find(`[data-target-token="${key}"]`);
+            if (!source || !target) return;
+
+            const start = 0.17 + index * 0.04;
+            const flightDuration = 0.13;
+            const arrive = start + flightDuration;
+
+            twoPane
+              .set(target, { opacity: 0 }, 0)
+              .fromTo(
+                chip,
+                {
+                  x: () => tokenPosition(source, layer, chip, false).x,
+                  y: () => tokenPosition(source, layer, chip, false).y,
+                  opacity: 0,
+                },
+                {
+                  x: () => tokenPosition(source, layer, chip, false).x,
+                  y: () => tokenPosition(source, layer, chip, false).y,
+                  opacity: 1,
+                  duration: 0.01,
+                },
+                start,
+              )
+              .to(
+                chip,
+                {
+                  x: () => tokenPosition(target, layer, chip, true).x,
+                  y: () => tokenPosition(target, layer, chip, true).y,
+                  duration: flightDuration,
+                  ease: "power2.inOut",
+                },
+                start + 0.01,
+              )
+              .to(chip, { opacity: 0, duration: 0.01 }, arrive)
+              .to(target, { opacity: 1, duration: 0.015 }, arrive);
+          });
+        }
+
+        if (factsPane && draftPane) {
+          twoPane
+            .to(factsPane, { autoAlpha: 0, y: -8, duration: 0.07, ease: "power1.in" }, 0.66)
+            .fromTo(draftPane, { autoAlpha: 0, y: 10 }, { autoAlpha: 1, y: 0, duration: 0.07, ease: "power1.out" }, 0.68);
+        }
       });
 
-      const lines = all(".lang-phrase-line");
-      gsap.set(lines.slice(1), { yPercent: 110 });
-      const languages = gsap.timeline({
-        scrollTrigger: { trigger: find(".home-language"), start: "top 65%", end: "bottom 39%", scrub: true },
-      });
-      lines.slice(0, -1).forEach((line, index) => {
-        languages
-          .to(line, { yPercent: -110, duration: .48, ease: "power1.inOut" }, index)
-          .to(lines[index + 1], { yPercent: 0, duration: .48, ease: "power1.inOut" }, index);
-      });
+      media.add("(min-width: 960px) and (prefers-reduced-motion: no-preference)", () => {
+        const find = (selector) => root.querySelector(selector);
+        const all = (selector) => Array.from(root.querySelectorAll(selector));
+        const assembly = find(".home-assembly");
 
-      const closing = gsap.timeline({
-        scrollTrigger: { trigger: find(".home-assembly"), start: "top 83%", end: "bottom 74%", scrub: true },
-      });
-      all(".home-assembly .assembly-part").forEach((part, index) => {
-        closing.fromTo(part, {
-          x: index % 2 === 0 ? -48 : 48,
-          y: index * 3 + 12,
-          scale: .96,
-          opacity: index === 5 ? .72 : .24,
-        }, { x: 0, y: 0, scale: 1, opacity: 1, duration: .34, ease: "power2.out" }, index * .11);
-      });
-
-      function refresh() {
-        if (!active) return;
-        cancelAnimationFrame(refreshFrame);
-        refreshFrame = requestAnimationFrame(() => {
-          root.style.setProperty("--story-top", headerHeight() + "px");
-          ScrollTrigger.refresh();
+        const cards = all(".home-topic-grid .home-card");
+        cards.slice(0, -1).forEach((card, index) => {
+          gsap.to(card, {
+            scale: 0.95,
+            y: -12,
+            ease: "none",
+            scrollTrigger: { trigger: cards[index + 1], start: "top 58%", end: "top 24%", scrub: true },
+          });
         });
-      }
-      const sizes = new ResizeObserver(refresh);
-      [mast, copy, demo].filter(Boolean).forEach((element) => sizes.observe(element));
-      document.fonts?.ready.then(refresh);
 
+        const lines = all(".lang-phrase-line");
+        if (lines.length > 1) {
+          gsap.set(lines.slice(1), { yPercent: 110 });
+          const languages = gsap.timeline({
+            scrollTrigger: { trigger: find(".home-language"), start: "top 68%", end: "bottom 40%", scrub: true },
+          });
+          lines.slice(0, -1).forEach((line, index) => {
+            languages
+              .to(line, { yPercent: -110, duration: 0.48, ease: "power1.inOut" }, index)
+              .to(lines[index + 1], { yPercent: 0, duration: 0.48, ease: "power1.inOut" }, index);
+          });
+        }
+
+        if (assembly) {
+          const closing = gsap.timeline({
+            scrollTrigger: { trigger: assembly, start: "top 84%", end: "bottom 72%", scrub: true },
+          });
+          all(".home-assembly .assembly-part").forEach((part, index) => {
+            closing.fromTo(
+              part,
+              {
+                x: index % 2 === 0 ? -36 : 36,
+                y: index * 3 + 10,
+                opacity: index === 5 ? 0.78 : 0.32,
+              },
+              { x: 0, y: 0, opacity: 1, duration: 0.34, ease: "power2.out" },
+              index * 0.11,
+            );
+          });
+        }
+      });
+    }
+
+    if (document.readyState === "complete") {
+      setup();
       return () => {
-        active = false;
-        sizes.disconnect();
-        cancelAnimationFrame(refreshFrame);
-        root.removeAttribute("data-story-motion");
-        root.style.removeProperty("--story-top");
-        demo.dataset.beat = "0";
+        cancelled = true;
+        media?.revert();
       };
-    });
+    }
 
-    return () => media.revert();
+    // Defer ScrollTrigger creation until load so reload scroll restoration completes cleanly.
+    const onLoad = () => setup();
+    window.addEventListener("load", onLoad, { once: true });
+    return () => {
+      cancelled = true;
+      window.removeEventListener("load", onLoad);
+      media?.revert();
+    };
   }, [homeRef]);
 }

@@ -14,10 +14,13 @@ import {
   UsersRound,
   Search,
   Bookmark,
+  Clock,
+  LayoutGrid,
+  List,
   X,
 } from "lucide-react";
 import CommunityFeed from "../feed/CommunityFeed";
-import GuideToolkit from "./GuideToolkit";
+import GuideToolkit, { toolkitWordCount } from "./GuideToolkit";
 import { SafetyDiagram } from "./SafetyVisual";
 import { awarenessLanguages, awarenessPath, awarenessText, guideCopy } from "@/config/awareness/languages";
 import { guideSources } from "@/config/awareness/sources";
@@ -25,12 +28,14 @@ import { guideGroups, guides } from "@/config/awareness";
 import { groups } from "@/config/awareness/groups";
 import { starters } from "@/config/starters";
 import { financialFraudHelpline, nationalCybercrimePortal } from "@/config/reporting";
+
 const guideCovers = {
   messages: "/awareness/messages-illustration.webp",
   accounts: "/awareness/accounts-illustration.webp",
 };
 const featuredTopics = Object.keys(guideSources);
 const orderedTopics = [...featuredTopics, ...Object.keys(guides).filter((slug) => !Object.hasOwn(guideSources, slug))];
+const featuredLibrarySlug = "digital-arrest";
 
 function useAwarenessLanguage(requestedLanguage) {
   const { lang: portalLanguage } = useLanguage();
@@ -62,7 +67,7 @@ function Category({ slug, t }) {
   const [Icon, ...name] = groups[group];
   return (
     <small className={`topic-kind ${group}`}>
-      <Icon size={20} aria-hidden="true" />
+      <Icon size={18} aria-hidden="true" />
       {t(...name)}
     </small>
   );
@@ -112,6 +117,7 @@ function normalizeSearch(text) {
 export function Awareness({ selectedGroup, requestedLanguage, savedOnly, showFeed }) {
   const { lang, selected, t } = useAwarenessLanguage(requestedLanguage);
   const [query, setQuery] = useState("");
+  const [viewMode, setViewMode] = useState("grid");
   const savedGuides = useSavedGuides();
   const ready = !savedOnly || savedGuides !== null;
   const search = useRef(null);
@@ -130,131 +136,209 @@ export function Awareness({ selectedGroup, requestedLanguage, savedOnly, showFee
     return terms.every((term) => text.includes(term));
   });
 
+  const showFeatured = !showFeed && !savedOnly && !terms.length && group === "all" && Object.hasOwn(guides, featuredLibrarySlug);
+  const [featuredTitle, featuredSummary, featuredWarning] = showFeatured ? guideCopy(featuredLibrarySlug, lang) : [];
+
   function clearSearch() {
     setQuery("");
     search.current?.focus();
   }
 
   return (
-    <main className="container awareness-page awareness-library" lang={lang} ref={awarenessRef}>
-      <header className="library-hero">
-        <div>
-          <p className="library-eyebrow">{t("Cyber awareness", "साइबर जागरूकता", "ਸਾਈਬਰ ਜਾਗਰੂਕਤਾ")}</p>
-          <h1>{t("Recognize scams. Know what to do.", "ठगी पहचानें। जानें क्या करें।", "ਠੱਗੀ ਪਛਾਣੋ। ਜਾਣੋ ਕੀ ਕਰਨਾ ਹੈ।", "প্রতারণা চিনুন। কী করবেন জানুন।", "மோசடிகளை அறியுங்கள். என்ன செய்ய வேண்டும் என்று தெரிந்துகொள்ளுங்கள்.")}</h1>
-          <p>{t(
-            "Spot the warning signs, protect your accounts and keep the evidence you may need.",
-            "खतरे के संकेत पहचानें, अपने खाते सुरक्षित रखें और ज़रूरी सबूत संभालें।",
-            "ਖ਼ਤਰੇ ਦੇ ਸੰਕੇਤ ਪਛਾਣੋ, ਆਪਣੇ ਖਾਤੇ ਸੁਰੱਖਿਅਤ ਰੱਖੋ ਅਤੇ ਲੋੜੀਂਦੇ ਸਬੂਤ ਸੰਭਾਲੋ।",
-            "সতর্কতার লক্ষণ চিনুন, অ্যাকাউন্ট সুরক্ষিত রাখুন এবং প্রয়োজনীয় প্রমাণ সংরক্ষণ করুন।",
-            "எச்சரிக்கை அறிகுறிகளைக் கண்டறியுங்கள், உங்கள் கணக்குகளைப் பாதுகாத்து தேவையான ஆதாரங்களைச் சேமியுங்கள்.",
-          )}</p>
-          {!showFeed && (
-            <div className="awareness-search" role="search">
-              <label htmlFor="guide-search">{t("Find a safety topic", "सुरक्षा विषय खोजें", "ਸੁਰੱਖਿਆ ਵਿਸ਼ਾ ਲੱਭੋ")}</label>
-              <div className="guide-search-field">
-                <Search size={18} aria-hidden="true" />
-                <input id="guide-search" ref={search} type="search" value={query} aria-controls="guide-results"
-                  placeholder={t("Try UPI or phishing", "यूपीआई या फ़िशिंग खोजें", "ਯੂਪੀਆਈ ਜਾਂ ਫਿਸ਼ਿੰਗ ਲੱਭੋ", "ইউপিআই বা ফিশিং খুঁজুন", "UPI அல்லது ஃபிஷிங் எனத் தேடுங்கள்")}
-                  onChange={(event) => setQuery(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape" && query && !event.nativeEvent.isComposing) {
-                      event.preventDefault();
-                      clearSearch();
-                    }
-                  }} />
-                {query && <button type="button" onClick={clearSearch} aria-label={t("Clear search", "खोज साफ़ करें", "ਖੋਜ ਸਾਫ਼ ਕਰੋ")}><X size={18} aria-hidden="true" /></button>}
-              </div>
+    <main className="awareness-page awareness-library" lang={lang} ref={awarenessRef}>
+      <div className="awareness-hero-band">
+        <div className="container">
+          <header className="library-hero">
+            <div>
+              <p className="library-eyebrow">{t("Cyber awareness", "साइबर जागरूकता", "ਸਾਈਬਰ ਜਾਗਰੂਕਤਾ")}</p>
+              <h1 className="reveal-mask">
+                <span>{t("Recognize scams. Know what to do.", "ठगी पहचानें। जानें क्या करें।", "ਠੱਗੀ ਪਛਾਣੋ। ਜਾਣੋ ਕੀ ਕਰਨਾ ਹੈ।", "প্রতারণা চিনুন। কী করবেন জানুন।", "மோசடிகளை அறியுங்கள். என்ன செய்ய வேண்டும் என்று தெரிந்துகொள்ளுங்கள்.")}</span>
+              </h1>
+              <p>{t(
+                "Spot the warning signs, protect your accounts and keep the evidence you may need.",
+                "खतरे के संकेत पहचानें, अपने खाते सुरक्षित रखें और ज़रूरी सबूत संभालें।",
+                "ਖ਼ਤਰੇ ਦੇ ਸੰਕੇਤ ਪਛਾਣੋ, ਆਪਣੇ ਖਾਤੇ ਸੁਰੱਖਿਅਤ ਰੱਖੋ ਅਤੇ ਲੋੜੀਂਦੇ ਸਬੂਤ ਸੰਭਾਲੋ।",
+                "সতর্কতার লক্ষণ চিনুন, অ্যাকাউন্ট সুরক্ষিত রাখুন এবং প্রয়োজনীয় প্রমাণ সংরক্ষণ করুন।",
+                "எச்சரிக்கை அறிகுறிகளைக் கண்டறியுங்கள், உங்கள் கணக்குகளைப் பாதுகாத்து தேவையான ஆதாரங்களைச் சேமியுங்கள்.",
+              )}</p>
+              {!showFeed && (
+                <div className="awareness-search" role="search">
+                  <label htmlFor="guide-search">{t("Find a safety topic", "सुरक्षा विषय खोजें", "ਸੁਰੱਖਿਆ ਵਿਸ਼ਾ ਲੱਭੋ")}</label>
+                  <div className="guide-search-field">
+                    <Search size={18} aria-hidden="true" />
+                    <input id="guide-search" ref={search} type="search" value={query} aria-controls="guide-results"
+                      placeholder={t("Try UPI or phishing", "यूपीआई या फ़िशिंग खोजें", "ਯੂਪੀਆਈ ਜਾਂ ਫਿਸ਼ਿੰਗ ਲੱਭੋ", "ইউপিআই বা ফিশিং খুঁজুন", "UPI அல்லது ஃபிஷிங் எனத் தேடுங்கள்")}
+                      onChange={(event) => setQuery(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape" && query && !event.nativeEvent.isComposing) {
+                          event.preventDefault();
+                          clearSearch();
+                        }
+                      }} />
+                    {query && <button type="button" onClick={clearSearch} aria-label={t("Clear search", "खोज साफ़ करें", "ਖੋਜ ਸਾਫ਼ ਕਰੋ")}><X size={18} aria-hidden="true" /></button>}
+                  </div>
+                </div>
+              )}
             </div>
-          )}
+            <Image className="awareness-cover" data-scroll-reveal="clip-y" data-parallax="7" src="/awareness/library-illustration.webp" alt=""
+              width={960} height={720} sizes="(max-width: 600px) 95px, 320px" fetchPriority="high" />
+          </header>
         </div>
-        <Image className="awareness-cover" data-scroll-reveal="clip-y" data-parallax="7" src="/awareness/library-illustration.webp" alt=""
-          width={960} height={720} sizes="(max-width: 600px) 95px, 320px" fetchPriority="high" />
-      </header>
+      </div>
 
-      <nav className="awareness-sections" aria-label={t("Cyber awareness", "साइबर जागरूकता", "ਸਾਈਬਰ ਜਾਗਰੂਕਤਾ")}>
-        <Link href={awarenessPath({ group, lang: selected, saved: savedOnly })} aria-current={!showFeed ? "page" : undefined} scroll={false}>
-          <BookOpen size={17} aria-hidden="true" />{t("Safety guides", "सुरक्षा मार्गदर्शिकाएँ", "ਸੁਰੱਖਿਆ ਗਾਈਡਾਂ", "সুরক্ষা গাইড", "பாதுகாப்பு வழிகாட்டிகள்")}
-        </Link>
-        <Link href={"/awareness?view=feed" + (selected ? "&lang=" + selected : "")} aria-current={showFeed ? "page" : undefined} scroll={false}>
-          <UsersRound size={17} aria-hidden="true" />{t("Community feed", "सामुदायिक फ़ीड", "ਭਾਈਚਾਰਕ ਫੀਡ", "কমিউনিটি ফিড", "சமூகப் பதிவுகள்")}
-        </Link>
-      </nav>
+      <div className="awareness-tabs-band">
+        <div className="container">
+          <nav className="awareness-sections" aria-label={t("Cyber awareness", "साइबर जागरूकता", "ਸਾਈਬਰ ਜਾਗਰੂਕਤਾ")}>
+            <Link href={awarenessPath({ group, lang: selected, saved: savedOnly })} aria-current={!showFeed ? "page" : undefined} scroll={false}>
+              <BookOpen size={17} aria-hidden="true" />{t("Safety guides", "सुरक्षा मार्गदर्शिकाएँ", "ਸੁਰੱਖਿਆ ਗਾਈਡਾਂ", "সুরক্ষা গাইড", "பாதுகாப்பு வழிகாட்டிகள்")}
+            </Link>
+            <Link href={"/awareness?view=feed" + (selected ? "&lang=" + selected : "")} aria-current={showFeed ? "page" : undefined} scroll={false}>
+              <UsersRound size={17} aria-hidden="true" />{t("Community feed", "सामुदायिक फ़ीड", "ਭਾਈਚਾਰਕ ਫੀਡ", "কমিউনিটি ফিড", "சமூகப் பதிவுகள்")}
+            </Link>
+          </nav>
+        </div>
+      </div>
 
-      {showFeed ? <CommunityFeed /> : <>
-        <section className="awareness-first-steps" aria-labelledby="scam-steps">
-          <h2 id="scam-steps">{t("If you think it’s a scam", "अगर आपको ठगी का शक है", "ਜੇ ਤੁਹਾਨੂੰ ਠੱਗੀ ਦਾ ਸ਼ੱਕ ਹੈ", "প্রতারণা মনে হলে", "மோசடியாகத் தோன்றினால்")}</h2>
-          <SafetyDiagram t={t} />
-        </section>
-        <section className="library-results" aria-labelledby="guide-results-title" id="guide-results">
-          <div className="library-toolbar">
-            <div className="library-toolbar-heading">
-              <h2 id="guide-results-title" className="reveal-mask" data-scroll-reveal="mask">
-                <span>{t("Safety guides", "सुरक्षा मार्गदर्शिकाएँ", "ਸੁਰੱਖਿਆ ਗਾਈਡਾਂ", "সুরক্ষা গাইড", "பாதுகாப்பு வழிகாட்டிகள்")}</span>
-              </h2>
-              <AwarenessLanguageSelect group={group} lang={lang} saved={savedOnly} t={t} />
-            </div>
-            <nav className="library-filters" aria-label={t("Guide topics", "मार्गदर्शिका के विषय", "ਗਾਈਡ ਦੇ ਵਿਸ਼ੇ", "গাইডের বিষয়", "வழிகாட்டித் தலைப்புகள்")}>
-              {["all", ...Object.keys(groups)].map((id) => {
-                const [Icon, ...name] = groups[id] || [];
-                return (
-                  <Link key={id} data-topic={id} href={awarenessPath({ group: id, lang: selected, saved: savedOnly })}
-                    scroll={false} aria-current={group === id ? "true" : undefined}>
-                    {Icon && <Icon size={16} aria-hidden="true" />}
-                    {Icon ? t(...name) : t("All topics", "सभी विषय", "ਸਾਰੇ ਵਿਸ਼ੇ")}
-                  </Link>
-                );
-              })}
-            </nav>
-            <div className="library-results-heading">
-              <p className="guide-count" role="status" aria-busy={!ready}>
-                {ready && (lang === "en"
-                  ? visible.length + (visible.length === 1 ? " guide" : " guides")
-                  : new Intl.NumberFormat(lang).format(visible.length) + " " + t("Guides", "मार्गदर्शिकाएँ", "ਗਾਈਡਾਂ"))}
-              </p>
-              <nav className="library-views" aria-label={t("Guide collection", "मार्गदर्शिका संग्रह", "ਗਾਈਡ ਸੰਗ੍ਰਹਿ")}>
-                <Link href={awarenessPath({ group, lang: selected })} scroll={false} aria-current={!savedOnly ? "true" : undefined}>
-                  {t("All guides", "सभी मार्गदर्शिकाएँ", "ਸਾਰੀਆਂ ਗਾਈਡਾਂ")}
-                </Link>
-                <Link href={awarenessPath({ group, lang: selected, saved: true })} scroll={false} aria-current={savedOnly ? "true" : undefined}>
-                  <Bookmark size={16} aria-hidden="true" />{t("Saved guides", "सहेजी गई मार्गदर्शिकाएँ", "ਸੰਭਾਲੀਆਂ ਗਾਈਡਾਂ")}
-                </Link>
-              </nav>
+      {showFeed ? (
+        <div className="awareness-feed-band">
+          <div className="container">
+            <CommunityFeed />
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="awareness-mint-band">
+            <div className="container">
+              <section className="awareness-first-steps" aria-labelledby="scam-steps">
+                <h2 id="scam-steps">{t("If you think it’s a scam", "अगर आपको ठगी का शक है", "ਜੇ ਤੁਹਾਨੂੰ ਠੱਗੀ ਦਾ ਸ਼ੱਕ ਹੈ", "প্রতারণা মনে হলে", "மோசடியாகத் தோன்றினால்")}</h2>
+                <SafetyDiagram t={t} />
+              </section>
             </div>
           </div>
-          {ready && !visible.length ? (
-            <div className="library-empty">
-              <h3>{savedOnly && !savedGuides.length
-                ? t("No saved guides yet", "अभी कोई मार्गदर्शिका सहेजी नहीं गई", "ਹਾਲੇ ਕੋਈ ਗਾਈਡ ਸੰਭਾਲੀ ਨਹੀਂ", "এখনও কোনো গাইড সেভ করা হয়নি", "இதுவரை எந்த வழிகாட்டியும் சேமிக்கப்படவில்லை")
-                : t("No matching topics.", "कोई विषय नहीं मिला।", "ਕੋਈ ਵਿਸ਼ਾ ਨਹੀਂ ਮਿਲਿਆ।")}</h3>
-              <p>{savedOnly && !savedGuides.length
-                ? t("Use a guide’s bookmark button to save it for later.", "बाद में पढ़ने के लिए मार्गदर्शिका का बुकमार्क बटन दबाएँ।", "ਬਾਅਦ ਵਿੱਚ ਪੜ੍ਹਨ ਲਈ ਗਾਈਡ ਦਾ ਬੁੱਕਮਾਰਕ ਬਟਨ ਦਬਾਓ।", "পরে পড়তে গাইডের বুকমার্ক বোতাম ব্যবহার করুন।", "பிறகு படிக்க வழிகாட்டியின் புக்மார்க் பொத்தானைப் பயன்படுத்துங்கள்.")
-                : t("Try another search term or show all topics.", "दूसरा शब्द खोजें या सभी विषय देखें।", "ਕੋਈ ਹੋਰ ਸ਼ਬਦ ਲੱਭੋ ਜਾਂ ਸਾਰੇ ਵਿਸ਼ੇ ਵੇਖੋ।", "অন্য শব্দে খুঁজুন বা সব বিষয় দেখুন।", "வேறு சொல்லைத் தேடுங்கள் அல்லது எல்லாத் தலைப்புகளையும் பாருங்கள்.")}</p>
-              <Link href={awarenessPath({ lang: selected })} scroll={false} className="btn secondary" onClick={() => setQuery("")}>
-                {t("Show all guides", "सभी मार्गदर्शिकाएँ दिखाएँ", "ਸਾਰੀਆਂ ਗਾਈਡਾਂ ਦਿਖਾਓ")}
-              </Link>
-            </div>
-          ) : (
-            <div className="resource-grid">
-              {visible.map((slug) => {
-                const [title, summary] = guideCopy(slug, lang);
-                return (
-                  <article className="awareness-topic library-guide" data-topic={guideGroups[slug]} key={slug}>
-                    <div className="library-card-top">
-                      <Category slug={slug} t={t} />
-                      <BookmarkGuide slug={slug} title={title} saved={savedGuides?.includes(slug) ?? false} t={t} />
+
+          <div className="awareness-library-band">
+            <div className="container">
+              <section className="library-results" aria-labelledby="guide-results-title" id="guide-results">
+                <div className="library-toolbar">
+                  <div className="library-toolbar-heading">
+                    <h2 id="guide-results-title" className="reveal-mask" data-scroll-reveal="mask">
+                      <span>{t("Safety guides", "सुरक्षा मार्गदर्शिकाएँ", "ਸੁਰੱਖਿਆ ਗਾਈਡਾਂ", "সুরক্ষা গাইড", "பாதுகாப்பு வழிகாட்டிகள்")}</span>
+                    </h2>
+                    <div className="library-toolbar-controls">
+                      <AwarenessLanguageSelect group={group} lang={lang} saved={savedOnly} t={t} />
+                      <div className="library-layout-toggle" role="group" aria-label={t("Guide collection", "मार्गदर्शिका संग्रह", "ਗਾਈਡ ਸੰਗ੍ਰਹਿ")}>
+                        <button type="button" aria-pressed={viewMode === "grid"} aria-label={t("Grid view", "ग्रिड दृश्य", "ਗਰਿੱਡ ਦ੍ਰਿਸ਼")}
+                          title={t("Grid view", "ग्रिड दृश्य", "ਗਰਿੱਡ ਦ੍ਰਿਸ਼")} onClick={() => setViewMode("grid")}>
+                          <LayoutGrid size={16} aria-hidden="true" />
+                        </button>
+                        <button type="button" aria-pressed={viewMode === "list"} aria-label={t("List view", "सूची दृश्य", "ਸੂਚੀ ਦ੍ਰਿਸ਼")}
+                          title={t("List view", "सूची दृश्य", "ਸੂਚੀ ਦ੍ਰਿਸ਼")} onClick={() => setViewMode("list")}>
+                          <List size={16} aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
-                    <h3><Link className="library-guide-link" href={awarenessPath({ slug, lang: selected })}>{title}</Link></h3>
-                    <p>{summary}</p>
-                    <span aria-hidden="true">{t("Read guide", "मार्गदर्शिका पढ़ें", "ਗਾਈਡ ਪੜ੍ਹੋ")}<ArrowRight size={16} /></span>
+                  </div>
+                  <nav className="library-filters" aria-label={t("Guide topics", "मार्गदर्शिका के विषय", "ਗਾਈਡ ਦੇ ਵਿਸ਼ੇ", "গাইডের বিষয়", "வழிகாட்டித் தலைப்புகள்")}>
+                    {["all", ...Object.keys(groups)].map((id) => {
+                      const [Icon, ...name] = groups[id] || [];
+                      return (
+                        <Link key={id} data-topic={id} href={awarenessPath({ group: id, lang: selected, saved: savedOnly })}
+                          scroll={false} aria-current={group === id ? "true" : undefined}>
+                          {Icon && <Icon size={16} aria-hidden="true" />}
+                          {Icon ? t(...name) : t("All topics", "सभी विषय", "ਸਾਰੇ ਵਿਸ਼ੇ")}
+                        </Link>
+                      );
+                    })}
+                  </nav>
+                  <div className="library-results-heading">
+                    <p className="guide-count" role="status" aria-busy={!ready}>
+                      {ready && (lang === "en"
+                        ? visible.length + (visible.length === 1 ? " guide" : " guides")
+                        : new Intl.NumberFormat(lang).format(visible.length) + " " + t("Guides", "मार्गदर्शिकाएँ", "ਗਾਈਡਾਂ"))}
+                    </p>
+                    <nav className="library-views" aria-label={t("Guide collection", "मार्गदर्शिका संग्रह", "ਗਾਈਡ ਸੰਗ੍ਰਹਿ")}>
+                      <Link href={awarenessPath({ group, lang: selected })} scroll={false} aria-current={!savedOnly ? "true" : undefined}>
+                        {t("All guides", "सभी मार्गदर्शिकाएँ", "ਸਾਰੀਆਂ ਗਾਈਡਾਂ")}
+                      </Link>
+                      <Link href={awarenessPath({ group, lang: selected, saved: true })} scroll={false} aria-current={savedOnly ? "true" : undefined}>
+                        <Bookmark size={16} aria-hidden="true" />{t("Saved guides", "सहेजी गई मार्गदर्शिकाएँ", "ਸੰਭਾਲੀਆਂ ਗਾਈਡਾਂ")}
+                      </Link>
+                    </nav>
+                  </div>
+                </div>
+
+                {showFeatured && (
+                  <article className="library-featured" data-topic={guideGroups[featuredLibrarySlug]} data-scroll-reveal="fade">
+                    <div className="library-featured-copy">
+                      <div className="library-card-top">
+                        <span className="library-featured-eyebrow">{t("Featured guide", "प्रमुख मार्गदर्शिका", "ਪ੍ਰਮੁੱਖ ਗਾਈਡ")}</span>
+                        <Category slug={featuredLibrarySlug} t={t} />
+                      </div>
+                      <h3>
+                        <Link href={awarenessPath({ slug: featuredLibrarySlug, lang: selected })}>{featuredTitle}</Link>
+                      </h3>
+                      <p>{featuredSummary}</p>
+                      <p className="library-featured-warning">{featuredWarning}</p>
+                      <div className="library-featured-actions">
+                        <Link className="btn small" href={awarenessPath({ slug: featuredLibrarySlug, lang: selected })}>
+                          {t("Read guide", "मार्गदर्शिका पढ़ें", "ਗਾਈਡ ਪੜ੍ਹੋ")}<ArrowRight size={15} aria-hidden="true" />
+                        </Link>
+                        <BookmarkGuide slug={featuredLibrarySlug} saved={savedGuides?.includes(featuredLibrarySlug) ?? false} t={t} />
+                      </div>
+                    </div>
+                    <Image
+                      className="library-featured-image"
+                      src="/awareness/messages-illustration.webp"
+                      alt=""
+                      width={960}
+                      height={540}
+                      sizes="(max-width: 760px) 100vw, 340px"
+                    />
                   </article>
-                );
-              })}
+                )}
+
+                {ready && !visible.length ? (
+                  <div className="library-empty">
+                    <h3>{savedOnly && !savedGuides.length
+                      ? t("No saved guides yet", "अभी कोई मार्गदर्शिका सहेजी नहीं गई", "ਹਾਲੇ ਕੋਈ ਗਾਈਡ ਸੰਭਾਲੀ ਨਹੀਂ", "এখনও কোনো গাইড সেভ করা হয়নি", "இதுவரை எந்த வழிகாட்டியும் சேமிக்கப்படவில்லை")
+                      : t("No matching topics.", "कोई विषय नहीं मिला।", "ਕੋਈ ਵਿਸ਼ਾ ਨਹੀਂ ਮਿਲਿਆ।")}</h3>
+                    <p>{savedOnly && !savedGuides.length
+                      ? t("Use a guide’s bookmark button to save it for later.", "बाद में पढ़ने के लिए मार्गदर्शिका का बुकमार्क बटन दबाएँ।", "ਬਾਅਦ ਵਿੱਚ ਪੜ੍ਹਨ ਲਈ ਗਾਈਡ ਦਾ ਬੁੱਕਮਾਰਕ ਬਟਨ ਦਬਾਓ।", "পরে পড়তে গাইডের বুকমার্ক বোতাম ব্যবহার করুন।", "பிறகு படிக்க வழிகாட்டியின் புக்மார்க் பொத்தானைப் பயன்படுத்துங்கள்.")
+                      : t("Try another search term or show all topics.", "दूसरा शब्द खोजें या सभी विषय देखें।", "ਕੋਈ ਹੋਰ ਸ਼ਬਦ ਲੱਭੋ ਜਾਂ ਸਾਰੇ ਵਿਸ਼ੇ ਵੇਖੋ।", "অন্য শব্দে খুঁজুন বা সব বিষয় দেখুন।", "வேறு சொல்லைத் தேடுங்கள் அல்லது எல்லாத் தலைப்புகளையும் பாருங்கள்.")}</p>
+                    <Link href={awarenessPath({ lang: selected })} scroll={false} className="btn secondary" onClick={() => setQuery("")}>
+                      {t("Show all guides", "सभी मार्गदर्शिकाएँ दिखाएँ", "ਸਾਰੀਆਂ ਗਾਈਡਾਂ ਦਿਖਾਓ")}
+                    </Link>
+                  </div>
+                ) : (
+                  <div className={viewMode === "list" ? "resource-list" : "resource-grid"} data-stagger>
+                    {visible.map((slug) => {
+                      const [title, summary] = guideCopy(slug, lang);
+                      return (
+                        <article className="awareness-topic library-guide" data-topic={guideGroups[slug]} key={slug}>
+                          <div className="library-card-top">
+                            <Category slug={slug} t={t} />
+                            <BookmarkGuide slug={slug} title={title} saved={savedGuides?.includes(slug) ?? false} t={t} />
+                          </div>
+                          <h3><Link className="library-guide-link" href={awarenessPath({ slug, lang: selected })}>{title}</Link></h3>
+                          <p>{summary}</p>
+                          <span aria-hidden="true">{t("Read guide", "मार्गदर्शिका पढ़ें", "ਗਾਈਡ ਪੜ੍ਹੋ")}<ArrowRight size={16} /></span>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
             </div>
-          )}
-        </section>
-      </>}
-      <Official translate={t} />
-      <AssistanceCallout t={t} />
+          </div>
+        </>
+      )}
+
+      <div className="awareness-cta-band">
+        <div className="container">
+          <Official translate={t} />
+          <AssistanceCallout t={t} />
+        </div>
+      </div>
     </main>
   );
 }
@@ -270,6 +354,21 @@ export function AwarenessGuide({ slug, notes, requestedLanguage }) {
   const cover = source && guideCovers[group];
   const savedGuides = useSavedGuides();
   const saved = savedGuides?.includes(slug) ?? false;
+  const [activeSection, setActiveSection] = useState("warning-signs");
+
+  const articleWords = [title, summary, warning, next, notes[lang]].filter(Boolean)
+    .join(" ").trim().split(/\s+/u).filter(Boolean).length + toolkitWordCount(group, t);
+  const readMinutes = Math.max(1, Math.round(articleWords / 150));
+
+  const tocSections = [
+    ["warning-signs", t("Warning signs", "चेतावनी के संकेत", "ਚੇਤਾਵਨੀ ਦੇ ਸੰਕੇਤ")],
+    ["safety-check", t("A safer response", "सुरक्षित प्रतिक्रिया", "ਸੁਰੱਖਿਅਤ ਜਵਾਬ")],
+    ["action-checklist", t("Action checklist", "कार्य सूची", "ਕਾਰਵਾਈ ਸੂਚੀ")],
+    ["next-steps", t("What you can do", "आप क्या कर सकते हैं", "ਤੁਸੀਂ ਕੀ ਕਰ ਸਕਦੇ ਹੋ")],
+    ...(notes[lang] ? [["editor-note", t("Editor’s note", "संपादक का नोट", "ਸੰਪਾਦਕ ਦਾ ਨੋਟ")]] : []),
+    ["official-reporting", t("Official reporting", "आधिकारिक रिपोर्टिंग", "ਅਧਿਕਾਰਤ ਰਿਪੋਰਟਿੰਗ", "সরকারি অভিযোগ", "அதிகாரப்பூர்வப் புகார்")],
+  ];
+  const tocKey = tocSections.map(([id]) => id).join(",");
 
   useEffect(() => {
     const bar = progressBar.current;
@@ -288,124 +387,174 @@ export function AwarenessGuide({ slug, notes, requestedLanguage }) {
     };
   }, [slug]);
 
+  useEffect(() => {
+    const root = guideRef.current;
+    if (!root || !("IntersectionObserver" in window)) return;
+    const ids = tocKey.split(",").filter(Boolean);
+    const targets = ids.map((id) => root.querySelector("#" + id)).filter(Boolean);
+    if (!targets.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((entry) => entry.isIntersecting);
+        if (visible.length) {
+          visible.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+          setActiveSection(visible[0].target.id);
+        }
+      },
+      { rootMargin: "-90px 0px -60% 0px", threshold: 0.05 },
+    );
+    targets.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [guideRef, slug, tocKey]);
+
   return (
-    <main className="container awareness-page awareness-guide" lang={lang} ref={guideRef}>
+    <main className="awareness-page awareness-guide" lang={lang} ref={guideRef}>
       <div className="reading-progress" aria-hidden="true">
         <span className="reading-progress-bar" ref={progressBar} />
       </div>
-      <div className="guide-actions">
-        <Link className="guide-back" href={awarenessPath({ lang: selected })}>
-          <LibraryBig size={17} aria-hidden="true" />{t("All safety topics", "सभी सुरक्षा विषय", "ਸਾਰੇ ਸੁਰੱਖਿਆ ਵਿਸ਼ੇ")}
-        </Link>
-        <div className="guide-action-links">
-          <a href="#official-reporting">{t("Official reporting", "आधिकारिक रिपोर्टिंग", "ਅਧਿਕਾਰਤ ਰਿਪੋਰਟਿੰਗ", "সরকারি অভিযোগ", "அதிகாரப்பூர்வப் புகார்")}</a>
-          <BookmarkGuide slug={slug} saved={saved} t={t} />
+      <div className="guide-hero-band" data-topic={group}>
+        <div className="container">
+          <div className="guide-actions">
+            <Link className="guide-back" href={awarenessPath({ lang: selected })}>
+              <LibraryBig size={17} aria-hidden="true" />{t("All safety topics", "सभी सुरक्षा विषय", "ਸਾਰੇ ਸੁਰੱਖਿਆ ਵਿਸ਼ੇ")}
+            </Link>
+            <div className="guide-action-links">
+              <a href="#official-reporting">{t("Official reporting", "आधिकारिक रिपोर्टिंग", "ਅਧਿਕਾਰਤ ਰਿਪੋਰਟਿੰਗ", "সরকারি অভিযোগ", "அதிகாரப்பூர்வப் புகார்")}</a>
+              <BookmarkGuide slug={slug} saved={saved} t={t} />
+            </div>
+          </div>
+          <header className={cover ? "guide-heading guide-heading-illustrated" : "guide-heading"} data-topic={group}>
+            <div>
+              <div className="guide-meta-row">
+                <Category slug={slug} t={t} />
+                <span className="guide-read-time">
+                  <Clock size={14} aria-hidden="true" />
+                  {readMinutes} {t("min read", "मिनट पढ़ें", "ਮਿੰਟ ਪੜ੍ਹੋ")}
+                </span>
+              </div>
+              <h1>{title}</h1>
+              <p>{summary}</p>
+            </div>
+            {cover && (
+              <Image
+                className="awareness-cover"
+                data-scroll-reveal="clip-x"
+                src={cover}
+                alt=""
+                width={960}
+                height={540}
+                sizes="(max-width: 720px) 90vw, 420px"
+              />
+            )}
+          </header>
+          <AwarenessLanguageSelect slug={slug} lang={lang} t={t} />
         </div>
       </div>
-      <header className={cover ? "guide-heading guide-heading-illustrated" : "guide-heading"} data-topic={group}>
-        <div>
-          <Category slug={slug} t={t} />
-          <h1>{title}</h1>
-          <p>{summary}</p>
-        </div>
-        {cover && (
-          <Image
-            className="awareness-cover"
-            data-scroll-reveal="clip-x"
-            src={cover}
-            alt=""
-            width={960}
-            height={540}
-            sizes="(max-width: 720px) 90vw, 420px"
-          />
-        )}
-      </header>
-      <AwarenessLanguageSelect slug={slug} lang={lang} t={t} />
-      <div className="guide-columns">
-        <div className="guide-content" data-topic={group}>
-          <section className="card warning-card" id="warning-signs">
-            <h2>{t("Warning signs", "चेतावनी के संकेत", "ਚੇਤਾਵਨੀ ਦੇ ਸੰਕੇਤ")}</h2>
-            <p>{warning}</p>
-          </section>
-          <AssistanceCallout article t={t} starter={starters.find(({ topic }) => topic === group)} />
-          <GuideToolkit key={slug} group={group} t={t} />
-          <section className="card" id="next-steps">
-            <h2>{t("What you can do", "आप क्या कर सकते हैं", "ਤੁਸੀਂ ਕੀ ਕਰ ਸਕਦੇ ਹੋ")}</h2>
-            <p>{next || summary}</p>
-          </section>
-          {notes[lang] && <section className="card editor-note">
-            <h2>{t("Editor’s note", "संपादक का नोट", "ਸੰਪਾਦਕ ਦਾ ਨੋਟ")}</h2><p>{notes[lang]}</p>
-          </section>}
-        </div>
-        <aside className="guide-sidebar">
-          <nav className="card guide-contents" aria-label={t("In this guide", "इस मार्गदर्शिका में", "ਇਸ ਗਾਈਡ ਵਿੱਚ")}>
-            <strong>{t("In this guide", "इस मार्गदर्शिका में", "ਇਸ ਗਾਈਡ ਵਿੱਚ")}</strong>
-            <a href="#warning-signs">{t("Warning signs", "चेतावनी के संकेत", "ਚੇਤਾਵਨੀ ਦੇ ਸੰਕੇਤ")}</a>
-            <a href="#safety-check">{t("A safer response", "सुरक्षित प्रतिक्रिया", "ਸੁਰੱਖਿਅਤ ਜਵਾਬ")}</a>
-            <a href="#action-checklist">{t("Action checklist", "कार्य सूची", "ਕਾਰਵਾਈ ਸੂਚੀ")}</a>
-            <a href="#next-steps">{t("Next steps", "अगले कदम", "ਅਗਲੇ ਕਦਮ")}</a>
-          </nav>
-          <Official translate={t} id="official-reporting" />
-          <section className="card">
-            <h2>{t("Related guides", "संबंधित मार्गदर्शिकाएँ", "ਸਬੰਧਤ ਗਾਈਡਾਂ")}</h2>
-            <ul>
-              {Object.keys(guides)
-                .filter(
-                  (id) => id !== slug && guideGroups[id] === guideGroups[slug],
-                )
-                .map((id) => (
-                  <li key={id}>
-                    <Link href={awarenessPath({ slug: id, lang: selected })}>
-                      {guideCopy(id, lang)[0]}
-                    </Link>
-                  </li>
-                ))}
-            </ul>
-          </section>
-          <section className="card">
-            <h2>{t("Further reading", "और पढ़ें", "ਹੋਰ ਪੜ੍ਹੋ")}</h2>
-            <ul>
-              {source && <li><a href={source[0]}>{t(...source.slice(1))}</a></li>}
-              <li>
-                <a href="https://ps.keralapolice.gov.in/malappuramcyberps-ps/notifications/WHAT-TO-DO-IF-YOU-ARE-A-VICTIM-OF-CYBER-FRAUD-3541">
-                  {t(
-                    "Kerala Police · Steps after cyber fraud",
-                    "केरल पुलिस · साइबर ठगी के बाद",
-                    "ਕੇਰਲ ਪੁਲਿਸ · ਸਾਈਬਰ ਠੱਗੀ ਤੋਂ ਬਾਅਦ",
-                  )}
-                </a>
-              </li>
-              {guideGroups[slug] === "messages" && (
-                <li>
-                  <a href="https://consumer.ftc.gov/articles/how-recognize-avoid-phishing-scams">
-                    {t(
-                      "FTC · Recognizing phishing",
-                      "एफटीसी · फ़िशिंग पहचानें",
-                      "ਐੱਫਟੀਸੀ · ਫਿਸ਼ਿੰਗ ਪਛਾਣੋ",
-                    )}
-                  </a>
-                </li>
-              )}
-              {["task-jobs", "shopping-and-job-scams"].includes(slug) && (
-                <li>
-                  <a href="https://consumer.ftc.gov/articles/job-scams">
-                    {t(
-                      "FTC · Job scams",
-                      "एफटीसी · नौकरी की ठगी",
-                      "ਐੱਫਟੀਸੀ · ਨੌਕਰੀ ਠੱਗੀ",
-                    )}
-                  </a>
-                </li>
-              )}
-            </ul>
-          </section>
 
-          <section className="card source-card">
-            <h2>{t("Trusted references", "विश्वसनीय संदर्भ", "ਭਰੋਸੇਯੋਗ ਹਵਾਲੇ")}</h2>
-            <a href="https://www.npci.org.in/fraud-awareness">NPCI · {t("Payment safety", "भुगतान सुरक्षा", "ਭੁਗਤਾਨ ਸੁਰੱਖਿਆ")}</a>
-            <a href="https://consumer.ftc.gov/articles/how-recover-your-hacked-email-or-social-media-account">FTC · {t("Account recovery", "खाता रिकवरी", "ਖਾਤਾ ਰਿਕਵਰੀ")}</a>
-          </section>
-        </aside>
+      <div className="guide-reading-band">
+        <div className="container guide-columns">
+          <article className="guide-content" data-topic={group}>
+            <section className="card warning-card" id="warning-signs">
+              <h2>{t("Warning signs", "चेतावनी के संकेत", "ਚੇਤਾਵਨੀ ਦੇ ਸੰਕੇਤ")}</h2>
+              <p>{warning}</p>
+            </section>
+            <AssistanceCallout article t={t} starter={starters.find(({ topic }) => topic === group)} />
+            <GuideToolkit key={slug} group={group} t={t} />
+            <section className="card guide-prose-card" id="next-steps">
+              <h2>{t("What you can do", "आप क्या कर सकते हैं", "ਤੁਸੀਂ ਕੀ ਕਰ ਸਕਦੇ ਹੋ")}</h2>
+              <p>{next || summary}</p>
+            </section>
+            {notes[lang] && (
+              <section className="card editor-note guide-prose-card" id="editor-note">
+                <h2>{t("Editor’s note", "संपादक का नोट", "ਸੰਪਾਦਕ ਦਾ ਨੋਟ")}</h2>
+                <p>{notes[lang]}</p>
+              </section>
+            )}
+          </article>
+          <aside className="guide-sidebar">
+            <nav className="card guide-contents" aria-label={t("In this guide", "इस मार्गदर्शिका में", "ਇਸ ਗਾਈਡ ਵਿੱਚ")}>
+              <strong>{t("In this guide", "इस मार्गदर्शिका में", "ਇਸ ਗਾਈਡ ਵਿੱਚ")}</strong>
+              {tocSections.map(([id, sectionTitle]) => (
+                <a
+                  key={id}
+                  href={`#${id}`}
+                  aria-current={activeSection === id ? "location" : undefined}
+                  onClick={(event) => {
+                    const target = document.getElementById(id);
+                    if (!target) return;
+                    event.preventDefault();
+                    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                    target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+                    window.history.replaceState(null, "", `#${id}`);
+                  }}
+                >
+                  {sectionTitle}
+                </a>
+              ))}
+            </nav>
+            <Official translate={t} id="official-reporting" />
+            <section className="card">
+              <h2>{t("Related guides", "संबंधित मार्गदर्शिकाएँ", "ਸਬੰਧਤ ਗਾਈਡਾਂ")}</h2>
+              <ul>
+                {Object.keys(guides)
+                  .filter(
+                    (id) => id !== slug && guideGroups[id] === guideGroups[slug],
+                  )
+                  .map((id) => (
+                    <li key={id}>
+                      <Link href={awarenessPath({ slug: id, lang: selected })}>
+                        {guideCopy(id, lang)[0]}
+                      </Link>
+                    </li>
+                  ))}
+              </ul>
+            </section>
+            <section className="card">
+              <h2>{t("Further reading", "और पढ़ें", "ਹੋਰ ਪੜ੍ਹੋ")}</h2>
+              <ul>
+                {source && <li><a href={source[0]}>{t(...source.slice(1))}</a></li>}
+                <li>
+                  <a href="https://ps.keralapolice.gov.in/malappuramcyberps-ps/notifications/WHAT-TO-DO-IF-YOU-ARE-A-VICTIM-OF-CYBER-FRAUD-3541">
+                    {t(
+                      "Kerala Police · Steps after cyber fraud",
+                      "केरल पुलिस · साइबर ठगी के बाद",
+                      "ਕੇਰਲ ਪੁਲਿਸ · ਸਾਈਬਰ ਠੱਗੀ ਤੋਂ ਬਾਅਦ",
+                    )}
+                  </a>
+                </li>
+                {guideGroups[slug] === "messages" && (
+                  <li>
+                    <a href="https://consumer.ftc.gov/articles/how-recognize-avoid-phishing-scams">
+                      {t(
+                        "FTC · Recognizing phishing",
+                        "एफटीसी · फ़िशिंग पहचानें",
+                        "ਐੱਫਟੀਸੀ · ਫਿਸ਼ਿੰਗ ਪਛਾਣੋ",
+                      )}
+                    </a>
+                  </li>
+                )}
+                {["task-jobs", "shopping-and-job-scams"].includes(slug) && (
+                  <li>
+                    <a href="https://consumer.ftc.gov/articles/job-scams">
+                      {t(
+                        "FTC · Job scams",
+                        "एफटीसी · नौकरी की ठगी",
+                        "ਐੱਫਟੀਸੀ · ਨੌਕਰੀ ਠੱਗੀ",
+                      )}
+                    </a>
+                  </li>
+                )}
+              </ul>
+            </section>
+
+            <section className="card source-card">
+              <h2>{t("Trusted references", "विश्वसनीय संदर्भ", "ਭਰੋਸੇਯੋਗ ਹਵਾਲੇ")}</h2>
+              <a href="https://www.npci.org.in/fraud-awareness">NPCI · {t("Payment safety", "भुगतान सुरक्षा", "ਭੁਗਤਾਨ ਸੁਰੱਖਿਆ")}</a>
+              <a href="https://consumer.ftc.gov/articles/how-recover-your-hacked-email-or-social-media-account">FTC · {t("Account recovery", "खाता रिकवरी", "ਖਾਤਾ ਰਿਕਵਰੀ")}</a>
+            </section>
+          </aside>
+        </div>
       </div>
     </main>
   );
