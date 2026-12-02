@@ -13,10 +13,27 @@ async function scrollToDemoProgress(page, progress) {
   await page.evaluate(async (value) => {
     const section = document.querySelector(".home-demo-section");
     const rect = section.getBoundingClientRect();
-    const start = rect.top + scrollY - innerHeight * 0.82;
-    const end = rect.bottom + scrollY - innerHeight * 0.42;
+    const stickyDesktop = matchMedia("(min-width: 960px) and (min-height: 700px)").matches;
+    const start = rect.top + scrollY - innerHeight * (stickyDesktop ? 0.78 : 0.85);
+    const end = rect.bottom + scrollY - innerHeight * (stickyDesktop ? 0.85 : 0.45);
     scrollTo({ top: start + (end - start) * value, behavior: "instant" });
-    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const bar = document.querySelector(".story-progress span");
+    let stable = 0;
+    let prev = "";
+    const deadline = performance.now() + 2600;
+    await new Promise((done) => {
+      function tick() {
+        const cur = bar ? getComputedStyle(bar).transform : "";
+        if (cur && cur === prev) stable++;
+        else {
+          stable = 0;
+          prev = cur;
+        }
+        if (stable >= 4 || performance.now() > deadline) done();
+        else requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
   }, progress);
 }
 
@@ -82,13 +99,13 @@ async function runChecks(browser, name) {
     assert.equal(scrolledHero.previewTransform, "none");
 
     // Dedicated demonstration section progresses smoothly on scroll.
-    await scrollToDemoProgress(page, .28);
+    await scrollToDemoProgress(page, .36);
     const flying = await storyState(page);
     assert.ok(flying.chipsInFlight > 0);
     assert.ok(flying.heroBottom < opening.heroBottom - 200);
     await page.screenshot({ path: `${output}/${name}-facts.png` });
 
-    await scrollToDemoProgress(page, .65);
+    await scrollToDemoProgress(page, .735);
     const followup = await storyState(page);
     assert.ok(followup.phase >= 2);
     assert.ok(followup.receipt > 0.8);
@@ -97,14 +114,14 @@ async function runChecks(browser, name) {
     await page.locator(".home[data-demo-motion]").waitFor();
     await page.waitForFunction(() => Number(document.querySelector(".home-demo").dataset.beat) >= 2);
 
-    await scrollToDemoProgress(page, .95);
+    await scrollToDemoProgress(page, .98);
     const assembled = await storyState(page);
     assert.equal(assembled.phase, 4);
     assert.ok(assembled.draftOpacity > 0.9);
     await page.screenshot({ path: `${output}/${name}-draft.png` });
 
     // Reverse scroll restores earlier demo state smoothly.
-    await scrollToDemoProgress(page, .28);
+    await scrollToDemoProgress(page, .36);
     const reversed = await storyState(page);
     assert.ok(reversed.progress < assembled.progress);
     assert.ok(reversed.chipsInFlight > 0);
@@ -113,7 +130,7 @@ async function runChecks(browser, name) {
       await page.locator(".mast select").selectOption(code);
       await page.waitForFunction((lang) => document.documentElement.lang === lang, code);
       await page.evaluate(() => document.fonts.ready);
-      await scrollToDemoProgress(page, .35);
+      await scrollToDemoProgress(page, .36);
       await assertFits(page);
     }
 
@@ -134,7 +151,7 @@ async function runChecks(browser, name) {
     await page.waitForURL("**/help");
     await page.goBack();
     await page.locator(".home[data-demo-motion]").waitFor();
-    await scrollToDemoProgress(page, .65);
+    await scrollToDemoProgress(page, .735);
     assert.ok((await storyState(page)).phase >= 2);
 
     await page.setViewportSize({ width: 768, height: 900 });

@@ -81,17 +81,17 @@
 @media (prefers-reduced-motion: no-preference) {
   .gradient-animate-primary {
     will-change: transform;
-    animation: mesh-drift-primary 15s ease-in-out infinite;
+    animation: mesh-drift-primary 19s ease-in-out infinite;
   }
 
   .gradient-animate-secondary {
     will-change: transform;
-    animation: mesh-drift-secondary 22s ease-in-out infinite;
+    animation: mesh-drift-secondary 24s ease-in-out infinite;
   }
 
   .gradient-animate-ambient {
     will-change: transform, opacity;
-    animation: mesh-ambient-drift 30s ease-in-out infinite;
+    animation: mesh-ambient-drift 25s ease-in-out infinite;
   }
 }
 

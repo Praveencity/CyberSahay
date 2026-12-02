@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { Check, Download, Eye, FileText, MessageSquareText, ShieldCheck } from "lucide-react";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { label } from "@/lib/complaints/workflow";
 import { words } from "@/locales/portal";
 
 const amount = "₹12,500";
 const method = "PhonePe UPI";
 const walkthroughSteps = [
-  ["homeDescribe", 0.24],
-  ["homeUnderstand", 0.48],
-  ["storyPrepare", 0.72],
-  ["homeReview", 0.94],
+  ["homeDescribe", 0.36],
+  ["homeUnderstand", 0.70],
+  ["storyPrepare", 0.88],
+  ["homeReview", 0.98],
 ];
 
 function exampleFields(lang) {
@@ -103,14 +104,20 @@ export default function StoryShowcase({ lang }) {
   const values = Object.fromEntries(fields.map(([key, , value]) => [key, value]));
 
   function jumpToStage(progress) {
-    const section = document.querySelector(".home-demo-section");
-    if (!section) return;
-    const rect = section.getBoundingClientRect();
-    const start = rect.top + window.scrollY - window.innerHeight * 0.82;
-    const end = rect.bottom + window.scrollY - window.innerHeight * 0.42;
-    const targetTop = Math.max(0, start + (end - start) * progress);
+    const trigger = ScrollTrigger.getById("home-story-trigger");
+    let targetTop;
+    if (trigger) {
+      targetTop = trigger.start + (trigger.end - trigger.start) * progress;
+    } else {
+      const section = document.querySelector(".home-demo-section");
+      if (!section) return;
+      const rect = section.getBoundingClientRect();
+      const start = rect.top + window.scrollY - window.innerHeight * 0.78;
+      const end = rect.bottom + window.scrollY - window.innerHeight * 0.85;
+      targetTop = start + (end - start) * progress;
+    }
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({ top: targetTop, behavior: reduce ? "auto" : "smooth" });
+    window.scrollTo({ top: Math.max(0, targetTop), behavior: reduce ? "auto" : "smooth" });
   }
 
   return (
