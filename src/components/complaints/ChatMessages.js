@@ -17,6 +17,7 @@ import {
   trackCybercrimeReport,
 } from "@/config/reporting";
 import { starters } from "@/config/starters";
+import { replyInlinePattern, replyLines, replyListItemPattern } from "@/lib/complaints/reply-format";
 import { label, NOT_APPLICABLE, SKIPPED, UNKNOWN } from "@/lib/complaints/workflow";
 
 const specialMarkers = [UNKNOWN, SKIPPED, NOT_APPLICABLE];
@@ -30,9 +31,6 @@ const approvedLinks = new Map([
   [`tel:${financialFraudHelpline}`, `tel:${financialFraudHelpline}`],
 ]);
 
-const inlinePattern =
-  /\[([^\]\n]+)\]\(([^\s)]+)\)|\*\*([^*\n]+)\*\*|(?:https?:\/\/[^\s<>]+|\b(?:www\.)?cybercrime\.gov\.in\b|tel:1930\b)/gi;
-
 function splitWordChunks(value) {
   return value.match(/\S+\s*|\s+/gu) || [];
 }
@@ -41,7 +39,7 @@ function tokenizeInline(text) {
   const tokens = [];
   let previousIndex = 0;
 
-  for (const match of text.matchAll(inlinePattern)) {
+  for (const match of text.matchAll(replyInlinePattern)) {
     if (match.index > previousIndex) {
       const plain = text.slice(previousIndex, match.index);
       const chunks = splitWordChunks(plain);
@@ -49,7 +47,9 @@ function tokenizeInline(text) {
     }
 
     const [raw, caption, target, bold] = match;
-    const candidate = (target || raw).replace(/[.,;!?]+$/, "");
+    const candidate = target
+      ? target.replace(/[.,;!?]+$/u, "")
+      : raw.replace(/[.,;!?।？)\]]+$/u, "");
     const href = approvedLinks.get(candidate);
 
     if (href) {
@@ -82,22 +82,21 @@ function tokenizeInline(text) {
 
 function parseReplyBlocks(text) {
   const blocks = [];
-
-  for (const line of text.split(/\r?\n/)) {
-    const heading = line.match(/^#{1,6}\s+(.+)$/);
-    const listItem = line.match(/^\s*([-*•]|\d+[.)])\s+(.+)$/);
+  for (const line of replyLines(text)) {
+    const heading = line.match(/^\s*#{1,6}\s+(.+)$/u);
+    const listItem = line.match(replyListItemPattern);
 
     if (heading) {
       blocks.push({ kind: "heading", lines: [tokenizeInline(heading[1])] });
     } else if (line.trim()) {
       let kind = "p";
       if (listItem) {
-        kind = /^\d/.test(listItem[1]) ? "ol" : "ul";
+        kind = listItem[2] ? "ol" : "ul";
       }
-      const tokens = tokenizeInline(listItem ? listItem[2] : line);
+      const tokens = tokenizeInline(listItem ? listItem[3] : line);
       const previous = blocks.at(-1);
 
-      if (previous?.kind === kind && !previous.closed) {
+      if (previous?.kind === kind && (kind !== "p" || !previous.closed)) {
         previous.lines.push(tokens);
       } else {
         blocks.push({ kind, lines: [tokens] });
@@ -257,8 +256,8 @@ export default function ChatMessages({
     setBaselineCount(messages.length);
   }
 
-  // Start progressive writing only when a new assistant reply arrives during the active conversation.
-  useEffect(() => {
+  // Start before paint so a new reply does not flash in full before it starts writing.
+  useLayoutEffect(() => {
     if (prevStateRef.current.key !== conversationKey) {
       prevStateRef.current = {
         key: conversationKey,
@@ -426,7 +425,7 @@ export default function ChatMessages({
           {isMine ? (
             body && <p>{body}</p>
           ) : (
-            <div aria-hidden={isAnimating || undefined}>
+            <div className="assistant-reply" aria-hidden={isAnimating || undefined}>
               <ReplyText
                 text={body || ""}
                 visibleUnits={isAnimating ? writing.visibleUnits : Infinity}

@@ -409,32 +409,42 @@ body:has(.conversation-workspace) > #content {
   white-space: pre-wrap;
 }
 
-.chat-message-content > * + *, .chat-message-content > div > * + * {
+.chat-message-content > * + * {
   margin-block-start: .65rem;
 }
 
-.chat-message-content h3 {
+.assistant-reply {
+  line-height: 1.7;
+}
+
+.assistant-reply > * + * {
+  margin-block-start: .85rem;
+}
+
+.assistant-reply h3 {
   font: inherit;
   font-size: 1rem;
-  font-weight: 700;
-  margin-block-start: .85rem;
   color: var(--plum-text);
 }
 
-.chat-message-content :is(ul, ol) {
-  padding-inline-start: 1.35rem;
+.assistant-reply :is(h3, strong) {
+  font-weight: 700;
 }
 
-.chat-message-content ul {
+.assistant-reply :is(ul, ol) {
+  padding-inline-start: 1.5rem;
+}
+
+.assistant-reply ul {
   list-style: disc;
 }
 
-.chat-message-content ol {
+.assistant-reply ol {
   list-style: decimal;
 }
 
-.chat-message-content li + li {
-  margin-block-start: .32rem;
+.assistant-reply li + li {
+  margin-block-start: 7px;
 }
 
 .chat-message-content a {

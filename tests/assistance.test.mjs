@@ -194,6 +194,129 @@ test("defensive advice still appears when an invalid example is removed", async 
   assert.equal(assistanceView(updated).ready, false);
 });
 
+const formattedReplies = {
+  en: {
+    intro: "Keep a record of what happened.  Save the original messages.",
+    heading: "Save evidence",
+    extra: "Keep the original files.",
+    bullets: ["Keep **screenshots**.", "Save the receipts."],
+    steps: ["Review your records.", "Visit the [official portal](https://cybercrime.gov.in)."],
+    question: "Did you save the messages?",
+    suggestion: "Yes",
+  },
+  hi: {
+    intro: "घटना का रिकॉर्ड रखें।  मूल संदेश सुरक्षित रखें।",
+    heading: "सबूत सुरक्षित रखें",
+    extra: "मूल फ़ाइलें रखें।",
+    bullets: ["**स्क्रीनशॉट** रखें।", "रसीदें सुरक्षित रखें।"],
+    steps: ["अपने रिकॉर्ड देखें।", "[आधिकारिक पोर्टल](https://cybercrime.gov.in) खोलें।"],
+    question: "क्या आपने संदेश सुरक्षित रखे?",
+    suggestion: "हाँ",
+  },
+  "hi-Latn": {
+    intro: "Jo hua uska record rakhein.  Original messages sambhal kar rakhein.",
+    heading: "Saboot sambhalein",
+    extra: "Original files sambhal kar rakhein.",
+    bullets: ["**Screenshots** rakhein.", "Receipts save karein."],
+    steps: ["Apne records dekhein.", "[Official portal](https://cybercrime.gov.in) kholein."],
+    question: "Kya aapne messages save kiye?",
+    suggestion: "Haan",
+  },
+  pa: {
+    intro: "ਘਟਨਾ ਦਾ ਰਿਕਾਰਡ ਰੱਖੋ।  ਅਸਲ ਸੁਨੇਹੇ ਸੰਭਾਲੋ।",
+    heading: "ਸਬੂਤ ਸੰਭਾਲੋ",
+    extra: "ਅਸਲ ਫਾਈਲਾਂ ਰੱਖੋ।",
+    bullets: ["**ਸਕ੍ਰੀਨਸ਼ਾਟ** ਰੱਖੋ।", "ਰਸੀਦਾਂ ਸੰਭਾਲੋ।"],
+    steps: ["ਆਪਣਾ ਰਿਕਾਰਡ ਵੇਖੋ।", "[ਅਧਿਕਾਰਤ ਪੋਰਟਲ](https://cybercrime.gov.in) ਖੋਲ੍ਹੋ।"],
+    question: "ਕੀ ਤੁਸੀਂ ਸੁਨੇਹੇ ਸੰਭਾਲੇ ਹਨ?",
+    suggestion: "ਹਾਂ",
+  },
+};
+
+for (const [language, { intro, heading, extra, bullets, steps, question, suggestion }] of Object.entries(formattedReplies)) {
+  test(`preserves formatted advice and a separate follow-up in ${language}`, async () => {
+    const lines = [
+      intro,
+      "",
+      `## ${heading}`,
+      `- ${bullets[0]} • ${bullets[1]}`,
+      `* ${extra}`,
+      "",
+      `2) ${steps[0]}`,
+      `4. ${steps[1]}`,
+      "5.",
+      "•",
+    ];
+    const lineBreaks = ["\n", "\r\n", String.raw`\n`, String.raw`\r\n`, String.raw`\\n`];
+    const reply = lines.map((line, index) => line + (lineBreaks[index % lineBreaks.length])).join("");
+    const { updated } = await turn({ ...initial(), language }, question, {
+      stage: "preserve", reply,
+      nextQuestion: { text: question }, suggestions: [suggestion],
+    });
+    const message = updated.messages.at(-1);
+    assert.equal(message.source, "aiProvider");
+    assert.equal(message.text, [
+      intro, "", `## ${heading}`,
+      `- ${bullets[0]}`, `• ${bullets[1]}`, `* ${extra}`, "",
+      `1. ${steps[0]}`, `2. ${steps[1]}`, "", question,
+    ].join("\n"));
+    assert.deepEqual(message.suggestions, [suggestion]);
+  });
+}
+
+test("filters whole unsafe sentences and renumbers the surviving list items", async () => {
+  const { updated } = await turn(initial(), "How do I keep evidence?", {
+    stage: "preserve",
+    reply: [
+      "1. Visit https://example.invalid. Keep the screenshots.",
+      "2. Dial 87654321. 4. Store the receipts.",
+      "5. Visit [this site. See the details](https://example.invalid).",
+      "6. Use another source, e.g. https://example.invalid.",
+      "",
+      "8. Review the [official portal](https://cybercrime.gov.in).",
+      "9.",
+      "",
+      "•",
+      "- <script>Skip this.</script>",
+      "- Keep original messages. •",
+    ].join(String.raw`\n`),
+  });
+
+  assert.equal(updated.messages.at(-1).text, [
+    "1. Keep the screenshots.",
+    "2. Store the receipts.",
+    "",
+    "3. Review the [official portal](https://cybercrime.gov.in).",
+    "",
+    "- Keep original messages.",
+  ].join("\n"));
+});
+
+test("normalizes only assistant text and checks for sensitive content after decoding line breaks", async () => {
+  const savedUserText = String.raw`My note contains alpha\nbeta.`;
+  const savedAssistantText = String.raw`Keep the note.\n\nDid you save a copy?`;
+  const latest = String.raw`I saved the literal text one\ntwo and three\tfour.`;
+  const complaint = { ...initial(), messages: [
+    { role: "user", text: savedUserText },
+    { role: "assistant", text: savedAssistantText },
+  ] };
+
+  const { updated, context } = await turn(complaint, latest, {
+    stage: "preserve", reply: String.raw`Keep it private.\nOTP\n123456`,
+    facts: { description: stated(latest) },
+  });
+
+  assert.equal(context.latest, latest);
+  assert.equal(context.conversation[0].text, savedUserText);
+  assert.equal(context.conversation[1].text, "Keep the note.\n\nDid you save a copy?");
+  assert.equal(context.previousQuestions[0].text, "Did you save a copy?");
+  assert.equal(updated.messages[1].text, savedAssistantText);
+  assert.equal(updated.messages.at(-2).text, latest);
+  assert.equal(updated.answers.description, latest);
+  assert.equal(updated.messages.at(-1).source, "aiInvalid");
+  assert.doesNotMatch(updated.messages.at(-1).text, /123456/);
+});
+
 test("impersonation keeps discovery, activity and money requests separate from transactions", async () => {
   const message = "Someone created a fake Instagram account using my name and profile picture. They are messaging my friends and asking them for money. I discovered this yesterday when one of my friends informed me.";
   const { updated } = await turn(initial(), message, {
@@ -453,4 +576,277 @@ test("multilingual date expressions, offline classification, informal evidence, 
   });
   assert.equal(langFallback.updated.messages.at(-1).field, "account");
   assert.match(langFallback.updated.messages.at(-1).text, /Which username or account was affected\?/);
+});
+
+test("financial fraud keeps a reference question open without repeating it after unrelated details", async () => {
+  const account = "I sent ₹900 using UPI to a scammer.";
+  const referenceQuestion = { field: "reference", text: "What transaction reference appears on the receipt?" };
+  const safety = "I'm sorry this happened. Call 1930 now and notify your bank.";
+  const opening = await turn(initial(), account, {
+    category: "payment", stage: "protect", reply: safety,
+    facts: { description: stated(account), amount: stated("₹900"), platform: stated("UPI") },
+    risks: [{ id: "financialLoss", quote: "I sent ₹900" }],
+    timeline: [{ description: "I sent ₹900 using UPI" }],
+    nextQuestion: referenceQuestion,
+    suggestions: ["I don't know", "ABC12345", "ABC12345"],
+  });
+  assert.match(opening.updated.messages.at(-1).text, /Call 1930/);
+  assert.deepEqual(opening.updated.messages.at(-1).suggestions, []);
+  assert.deepEqual(opening.updated.messages.at(-1).urgentActions, ["payment"]);
+
+  const date = await turn(opening.updated, "Yesterday.", {
+    stage: "prepare", reply: "I'm sorry you went through this. Please contact your bank immediately and dial 1930.",
+    nextQuestion: referenceQuestion,
+  });
+  assert.equal(date.context.askedField, "reference");
+  assert.equal(date.context.incident.ready, true);
+  assert.equal(date.context.previousQuestions[0].text, referenceQuestion.text);
+  assert.deepEqual(date.context.incident.pendingQuestions, [
+    { field: "reference", turnsAgo: 0, count: 1, declined: false },
+  ]);
+  assert.equal(date.updated.answers.date, "Yesterday");
+  assert.notEqual(date.updated.messages.at(-1).field, "reference");
+  assert.doesNotMatch(date.updated.messages.at(-1).text, /sorry|1930|transaction reference appears/);
+
+  const receipt = await turn(date.updated, "I saved the transaction receipt.", {
+    stage: "preserve", reply: "Save the original copy.", nextQuestion: referenceQuestion,
+    facts: { reference: { value: "ABC12345", quote: "the transaction receipt", kind: "stated" } },
+    evidence: [{ id: "payment:0", status: "available", quote: "I saved the transaction receipt" }],
+  });
+  assert.equal(receipt.updated.answers.reference, undefined);
+  assert.equal(receipt.updated.answers._assistance.evidence["payment:0"].status, "available");
+  assert.notEqual(receipt.updated.messages.at(-1).field, "reference");
+  assert.equal(receipt.context.incident.pendingQuestions.find(({ field }) => field === "reference").turnsAgo, 1);
+
+  const corrected = await turn(receipt.updated, "Correction: I sent ₹950.", {
+    stage: "prepare", reply: "I updated the amount. Call 1930 and inform your bank.",
+    facts: { amount: stated("₹950", "correction") },
+    nextQuestion: { field: "amount", text: "What was the amount?" },
+  });
+  assert.equal(corrected.updated.answers.amount, "₹950");
+  assert.doesNotMatch(corrected.updated.messages.at(-1).text, /1930|What was the amount/);
+  assert.match(buildComplaintDocument(corrected.updated).narrative, /₹950/);
+  assert.doesNotMatch(buildComplaintDocument(corrected.updated).narrative, /₹900/);
+
+  const clarification = await turn(corrected.updated, "How do I call 1930 and contact my bank?", {
+    stage: "protect", reply: "Call 1930 now and notify your bank. Use the bank’s official app to find its support contact.",
+  });
+  assert.match(clarification.updated.messages.at(-1).text, /Call 1930.*official app/);
+  assert.doesNotMatch(clarification.updated.messages.at(-1).text, /sorry/);
+
+  const reference = await turn(clarification.updated, "The UTR is ABC12345.", {
+    stage: "prepare", reply: "I saved the reference.", facts: { reference: stated("ABC12345") },
+    nextQuestion: referenceQuestion,
+  });
+  assert.equal(reference.updated.answers.reference, "ABC12345");
+  assert.notEqual(reference.updated.messages.at(-1).field, "reference");
+
+  const complete = await turn(reference.updated, "I contacted the bank.", {
+    stage: "prepare", reply: "I recorded that update.", facts: { bank: stated("I contacted the bank") },
+  });
+  const reviewMessages = complete.updated.messages.filter(({ reviewSuggested }) => reviewSuggested);
+  assert.equal(reviewMessages.length, 1);
+  assert.match(reviewMessages[0].text, /preview the draft/);
+  assert.equal(complete.updated.status, "DRAFT_READY");
+  assert.doesNotMatch(JSON.stringify(complete.context), /ABC12345/);
+});
+
+test("identity impersonation progresses in Hinglish after an unavailable optional detail", async () => {
+  const account = "Kisi ne Instagram par mera naam aur photo use karke fake profile banayi aur doston ko message bheje.";
+  const safety = "Apne doston ko fake profile ke baare mein bata dein.";
+  const profileQuestion = { field: "profile", text: "Fake profile ka username kya hai?" };
+  const opening = await turn({ ...initial(), language: "hi-Latn" }, account, {
+    category: "identity", stage: "protect", reply: safety,
+    facts: {
+      description: stated(account), platform: stated("Instagram"), misuse: stated("mera naam aur photo"),
+      activity: stated("doston ko message bheje"),
+    },
+    nextQuestion: profileQuestion,
+  });
+
+  const noUsername = await turn(opening.updated, "Username pata nahi.", {
+    stage: "prepare", reply: safety,
+    facts: { profile: { kind: "unknown", quote: "Username pata nahi" } },
+    nextQuestion: profileQuestion,
+  });
+  assert.equal(noUsername.updated.answers.profile, "__unknown__");
+  assert.doesNotMatch(noUsername.updated.messages.at(-1).text, /fake profile ke baare|username kya hai/);
+
+  const source = await turn(noUsername.updated, "Dost ne bataya.", {
+    stage: "prepare", reply: "", facts: { source: stated("Dost ne bataya") },
+    nextQuestion: { field: "discoveryDate", text: "Aapko kab pata chala?" },
+  });
+  assert.deepEqual(source.context.incident.unavailableFields, ["profile"]);
+  assert.ok(!source.context.incident.pendingQuestions.some(({ field }) => field === "profile"));
+  assert.equal(source.updated.messages.at(-1).text, "Aapko kab pata chala?");
+
+  const completed = await turn(source.updated, "Pichhle hafte", {
+    stage: "prepare", reply: safety,
+    facts: { discoveryDate: stated("Pichhle hafte") },
+    nextQuestion: profileQuestion,
+  });
+  assert.equal(completed.updated.answers.discoveryDate, "Pichhle hafte");
+  assert.match(completed.updated.messages.at(-1).text, /Draft abhi dekhein/);
+  assert.equal(completed.updated.messages.at(-1).field, undefined);
+  assert.equal(buildComplaintDocument(completed.updated).category, "identity");
+});
+
+test("account takeover in Hindi handles a short time answer after giving urgent recovery guidance", async () => {
+  const account = "किसी ने मेरा ईमेल खाता खोल लिया और मेरे नाम से संदेश भेजे।";
+  const opening = await turn({ ...initial(), language: "hi" }, account, {
+    category: "social", stage: "protect", reply: "सुरक्षा अलर्ट संभालें।",
+    facts: { description: stated(account), account: stated("ईमेल खाता"), activity: stated("मेरे नाम से संदेश भेजे") },
+    risks: [{ id: "accountAccess", quote: "किसी ने मेरा ईमेल खाता खोल लिया" }],
+    nextQuestion: { field: "time", text: "यह किस समय हुआ?" },
+  });
+  assert.match(opening.updated.messages.at(-1).text, /आधिकारिक ऐप या वेबसाइट/);
+  assert.deepEqual(opening.updated.messages.at(-1).urgentActions, ["social"]);
+
+  const time = await turn(opening.updated, "4 PM", {
+    stage: "prepare", reply: "सुरक्षा अलर्ट संभालें।",
+    nextQuestion: { field: "time", text: "यह किस समय हुआ?" },
+  });
+  assert.equal(time.updated.answers.time, "4 PM");
+  assert.notEqual(time.updated.messages.at(-1).field, "time");
+  assert.doesNotMatch(time.updated.messages.at(-1).text, /सुरक्षा अलर्ट|आधिकारिक ऐप/);
+
+  time.updated.answers._assistance.completed = ["social"];
+  const tip = await turn(time.updated, "रिकवरी का सुरक्षित तरीका क्या है?", {
+    stage: "protect", reply: "रिकवरी के लिए आधिकारिक ऐप खोलें और अपने दूसरे डिवाइस से पहचान की पुष्टि करें।",
+  });
+  assert.deepEqual(tip.context.incident.completedActions, ["social"]);
+  assert.match(tip.updated.messages.at(-1).text, /पहचान की पुष्टि/);
+  assert.equal(tip.updated.messages.at(-1).urgentActions, undefined);
+
+  const completed = await turn(tip.updated, "मैंने खाता वापस पा लिया।", {
+    stage: "prepare", reply: "", facts: { recovery: stated("खाता वापस पा लिया") },
+  });
+  assert.match(completed.updated.messages.at(-1).text, /मसौदा देखें/);
+  assert.equal(completed.updated.answers.recovery, "खाता वापस पा लिया");
+});
+
+test("phishing without a payment handles advice, supplied facts and neutral quick replies", async () => {
+  const account = "I received a phishing message with a fake login link but I did not click it or send money.";
+  const safety = "Keep the message and avoid opening the link.";
+  const opening = await turn(initial(), account, {
+    category: "phishing", stage: "protect", reply: safety,
+    relatedCategories: [{ id: "payment", quote: "did not click it or send money" }],
+    risks: [{ id: "financialLoss", quote: "did not click it or send money" }],
+    facts: { description: stated(account), loss: stated("money") },
+    nextQuestion: { field: "sender", text: "Which account sent the message?" },
+  });
+  assert.equal(opening.updated.category, "phishing");
+  assert.equal(opening.updated.answers.loss, undefined);
+  assert.equal(opening.updated.answers._assistance.actions.payment, undefined);
+
+  const platform = await turn(opening.updated, "Email", {
+    stage: "prepare", reply: safety, facts: { platform: stated("Email"), sender: stated("First National") },
+    nextQuestion: { field: "platform", text: "What platform was it on?" }, suggestions: ["Email", "SMS", "WhatsApp"],
+  });
+  assert.equal(platform.updated.answers.platform, "Email");
+  assert.equal(platform.updated.answers.sender, undefined);
+  assert.notEqual(platform.updated.messages.at(-1).field, "platform");
+  assert.doesNotMatch(platform.updated.messages.at(-1).text, /Keep the message/);
+
+  const advice = await turn(platform.updated, "How can I check who sent it?", {
+    stage: "protect", reply: "Check the sender address by viewing the email headers without opening the link.",
+    nextQuestion: { field: "disclosed", text: "Did you share any credentials?" },
+    suggestions: ["Yes", "YES!", "Yes, I did", "No", "No, I don't know", "I don’t know", "ICICI Bank", "₹500"],
+  });
+  assert.match(advice.updated.messages.at(-1).text, /email headers/);
+  assert.deepEqual(advice.updated.messages.at(-1).suggestions, ["Yes", "No"]);
+  assert.ok(advice.context.incident.pendingQuestions.some(({ field }) => field === "sender"));
+
+  const clicked = await turn(advice.updated, "No", {
+    stage: "prepare", reply: "Thanks for clarifying.",
+    facts: { disclosed: { kind: "unknown", quote: "No" } },
+    nextQuestion: { field: "disclosed", text: "Did you share any credentials?" },
+  });
+  assert.equal(clicked.updated.answers.disclosed, "No");
+  assert.notEqual(clicked.updated.messages.at(-1).field, "disclosed");
+
+  const completed = await turn(advice.updated, "I did not share any credentials.", {
+    stage: "prepare", reply: safety, facts: { disclosed: stated("did not share any credentials") },
+    nextQuestion: { field: "disclosed", text: "Did you share any credentials?" },
+  });
+  assert.equal(completed.updated.answers.disclosed, "did not share any credentials");
+  assert.equal(completed.updated.answers.loss, undefined);
+  assert.doesNotMatch(completed.updated.messages.at(-1).text, /1930|Did you share|Keep the message/);
+  assert.equal(completed.updated.status, "DRAFT_READY");
+});
+
+test("Punjabi harassment flow respects a skipped date and escalates only for a new threat", async () => {
+  const account = "ਮੈਨੂੰ WhatsApp ਗਰੁੱਪ ਵਿੱਚ ਧਮਕੀ ਭਰੇ ਸੁਨੇਹੇ ਆ ਰਹੇ ਹਨ।";
+  const safety = "ਸੁਨੇਹਿਆਂ ਦੇ ਸਕ੍ਰੀਨਸ਼ਾਟ ਸੰਭਾਲੋ।";
+  const opening = await turn({ ...initial(), language: "pa" }, account, {
+    category: "harassment", stage: "preserve", reply: safety,
+    facts: { description: stated(account), platform: stated("WhatsApp"), channel: stated("WhatsApp ਗਰੁੱਪ") },
+    nextQuestion: { field: "frequency", text: "ਇਹ ਸੁਨੇਹੇ ਕਿੰਨੀ ਵਾਰ ਆਉਂਦੇ ਹਨ?" },
+  });
+
+  const frequency = await turn(opening.updated, "ਹਰ ਰੋਜ਼", {
+    stage: "prepare", reply: safety, facts: { frequency: stated("ਹਰ ਰੋਜ਼") },
+    nextQuestion: { field: "date", text: "ਇਹ ਕਦੋਂ ਸ਼ੁਰੂ ਹੋਇਆ?" }, suggestions: ["ਸੋਮਵਾਰ", "ਮੈਨੂੰ ਨਹੀਂ ਪਤਾ"],
+  });
+  assert.equal(frequency.updated.answers.frequency, "ਹਰ ਰੋਜ਼");
+  assert.equal(frequency.updated.messages.at(-1).text, "ਇਹ ਕਦੋਂ ਸ਼ੁਰੂ ਹੋਇਆ?");
+  assert.deepEqual(frequency.updated.messages.at(-1).suggestions, []);
+
+  const skipped = await turn(frequency.updated, SKIPPED, {
+    stage: "prepare", reply: safety, nextQuestion: { field: "date", text: "ਇਹ ਕਦੋਂ ਸ਼ੁਰੂ ਹੋਇਆ?" },
+  });
+  assert.equal(skipped.updated.answers.date, SKIPPED);
+  assert.notEqual(skipped.updated.messages.at(-1).field, "date");
+
+  const threat = "ਹੁਣ ਉਸ ਨੇ ਮੇਰੇ ਘਰ ਆਉਣ ਦੀ ਧਮਕੀ ਦਿੱਤੀ ਹੈ।";
+  const escalation = await turn(skipped.updated, threat, {
+    stage: "protect", reply: safety, risks: [{ id: "physicalDanger", quote: threat }],
+  });
+  assert.deepEqual(escalation.context.incident.unavailableFields, ["date"]);
+  assert.match(escalation.updated.messages.at(-1).text, /ਐਮਰਜੈਂਸੀ/);
+  assert.doesNotMatch(escalation.updated.messages.at(-1).text, /ਸਕ੍ਰੀਨਸ਼ਾਟ/);
+  assert.equal(escalation.updated.answers._assistance.actions.danger, "urgent");
+
+  const completed = await turn(escalation.updated, "ਮੈਂ ਹੁਣ ਸੁਰੱਖਿਅਤ ਥਾਂ ਤੇ ਹਾਂ।", {
+    stage: "prepare", reply: safety, facts: { safety: stated("ਸੁਰੱਖਿਅਤ ਥਾਂ ਤੇ ਹਾਂ") },
+  });
+  assert.match(completed.updated.messages.at(-1).text, /ਹੁਣ ਖਰੜਾ ਵੇਖੋ/);
+  assert.equal(completed.updated.answers.date, SKIPPED);
+  assert.doesNotMatch(completed.updated.messages.at(-1).text, /ਐਮਰਜੈਂਸੀ|ਸਕ੍ਰੀਨਸ਼ਾਟ/);
+});
+
+test("an unresolved question and urgent action can return when there is a reason to revisit", async () => {
+  const account = "I transferred ₹2,400 through PhonePe after a caller tricked me.";
+  const advice = "Call 1930 now and notify your bank. Don't share your PIN or OTP.";
+  const question = { field: "reference", text: "What transaction reference is printed on the receipt?" };
+  const risk = { id: "financialLoss", quote: "I transferred ₹2,400" };
+  const opening = await turn(initial(), account, {
+    category: "payment", stage: "protect", reply: advice, risks: [risk],
+    facts: {
+      description: stated(account), platform: stated("PhonePe"), amount: stated("₹2,400"),
+      method: stated("a caller tricked me"),
+    },
+    nextQuestion: question,
+  });
+  let complaint = opening.updated;
+
+  for (const unrelated of ["I saved the screenshots.", "I wrote down the time.", "I blocked the caller.", "I kept the messages."]) {
+    const result = await turn(complaint, unrelated, { stage: "preserve", reply: advice });
+    complaint = result.updated;
+    assert.doesNotMatch(complaint.messages.at(-1).text, /1930|OTP/);
+  }
+
+  const pending = await turn(complaint, "I transferred ₹2,400 and the debit still shows as pending.", {
+    stage: "protect", reply: advice, risks: [risk], nextQuestion: question,
+  });
+  const message = pending.updated.messages.at(-1);
+  assert.equal(message.field, "reference");
+  assert.match(message.text, /1930/);
+  assert.doesNotMatch(message.text, /OTP/);
+  assert.deepEqual(pending.context.incident.pendingActions, [{ id: "payment", priority: "urgent" }]);
+
+  const skipped = await turn(pending.updated, SKIPPED, { stage: "prepare", reply: advice, nextQuestion: question });
+  assert.equal(skipped.updated.answers.reference, SKIPPED);
+  assert.notEqual(skipped.updated.messages.at(-1).field, "reference");
+  assert.doesNotMatch(skipped.updated.messages.at(-1).text, /1930|OTP/);
 });

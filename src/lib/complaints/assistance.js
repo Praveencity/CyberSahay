@@ -9,6 +9,7 @@ import {
   normalizeTime,
   specialValues,
 } from "./formatting.js";
+import { normalizeReplyNewlines, replyInlinePattern, replyLines, replyListItemPattern } from "./reply-format.js";
 import {
   categories,
   dateFields,
@@ -49,8 +50,8 @@ const TIME_TOKEN_PATTERN =
   /(?:(?:approx\.?|approximately|around|about|near|roughly|lagbhag|लगभग|ਲਗਭਗ)\s+)?[\p{Nd}]{1,2}(?::[\p{Nd}]{2})?\s*(?:am|pm)?/giu;
 const EMAIL_PATTERN = /\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b/i;
 const INDIAN_PHONE_PATTERN = /(?<![\d,])(?:\+91[ -]?)?[6-9]\d{9}(?!\d)/;
-const INSTRUCTION_SUGGESTION_PATTERN =
-  /^(?:provide|enter|share|tell|mention|give|state|describe|specify|upload|write|send|type|add|explain)\b/i;
+const QUESTION_COOLDOWN = 3;
+const URGENT_REMINDER_INTERVAL = 4;
 
 function takeLimitedList(value, limit = 20) {
   return Array.isArray(value) ? value.slice(0, limit) : [];
@@ -334,7 +335,7 @@ function groundedFactValue(field, entry, sourceText) {
   }
 
   const quoteText = quoted(entry?.quote, sourceText);
-  if (!quoteText) {
+  if (!quoteText || field === "reference") {
     return "";
   }
 
@@ -359,6 +360,22 @@ function groundedFactValue(field, entry, sourceText) {
   }
 
   return quoteText;
+}
+
+function isTransactionReference(value, source, directlyAsked) {
+  const token = /^[\p{L}\p{Nd}][\p{L}\p{Nd}_/-]{2,79}$/u.test(value);
+  if (!token) {
+    return false;
+  }
+
+  const occursAfterLabel = new RegExp(
+    `(?:\\b(?:utr|rrn|reference|(?:order|transaction)\\s+id)\\b|संदर्भ|हवाला|ਹਵਾਲਾ)` +
+      `(?:\\s+(?:number|no\\.?|is|was|hai|है|ਨੰਬਰ|ਹੈ))*[\\s:#=–-]*${escapeRegExp(value)}(?:$|[^\\p{L}\\p{Nd}_/-])`,
+    "iu"
+  ).test(source);
+  const standalone = directlyAsked && comparable(source.replace(/[.!]$/, "")) === comparable(value);
+  const looksLikeDate = /^\p{Nd}{1,4}[-/]\p{Nd}{1,2}[-/]\p{Nd}{1,4}$/u.test(value);
+  return occursAfterLabel || (/\p{Nd}/u.test(value) && !looksLikeDate && (standalone || value.length >= 8));
 }
 
 // Payment is a complaint category only when the user reports money actually moving or being lost.
@@ -567,7 +584,7 @@ export function matchesComplaintLanguage(text, language) {
 
 // Drop sentences containing new URLs, domains, or ungrounded contact numbers while keeping safe advice.
 function replyText(raw, lang, max, context) {
-  const text = incidentText(raw, max);
+  const text = incidentText(normalizeReplyNewlines(raw), max);
   if (!matchesComplaintLanguage(text, lang)) {
     return "";
   }
@@ -575,42 +592,93 @@ function replyText(raw, lang, max, context) {
   const observedMatches = context.match(/\p{Nd}+(?:,\p{Nd}+)*(?:\.\p{Nd}+)?/gu) || [];
   const observedNumbers = new Set(observedMatches.map((value) => value.replaceAll(",", "")));
 
-  const safeParagraphs = text
-    .split(/\n\s*\n/u)
-    .map((paragraph) => {
-      const safeSentences = paragraph
-        .split(/(?<=[.!?।])\s+|\n+/u)
-        .filter((sentence) => {
-          const withoutApprovedPortal = sentence.replace(
-            /(?:https?:\/\/)?(?:www\.)?cybercrime\.gov\.in\b/gi,
-            ""
-          );
-          if (/[<>]|(?:https?:\/\/|www\.|\b[\w-]+\.[a-z]{2,24}\b)/iu.test(withoutApprovedPortal)) {
-            return false;
-          }
+  return filterReplySentences(text, (sentence, prefix) => {
+    sentence = prefix + sentence;
+    const withoutApprovedPortal = sentence.replace(
+      /(?:https?:\/\/)?(?:www\.)?cybercrime\.gov\.in\b/gi,
+      ""
+    );
+    if (/[<>]|(?:https?:\/\/|www\.|\b[\w-]+\.[a-z]{2,24}\b)/iu.test(withoutApprovedPortal)) {
+      return false;
+    }
 
-          const numbers = sentence.match(/\p{Nd}+(?:,\p{Nd}+)*(?:\.\p{Nd}+)?/gu) || [];
-          const hasUngroundedNumber = numbers.some((value) => {
-            const digitsOnly = value.replace(/[^\p{Nd}]/gu, "");
-            const normalized = value.replaceAll(",", "");
-            return (
-              digitsOnly.length >= 3 &&
-              value !== financialFraudHelpline &&
-              !observedNumbers.has(normalized)
-            );
-          });
-          if (hasUngroundedNumber) {
-            return false;
-          }
+    const numbers = sentence.match(/\p{Nd}+(?:,\p{Nd}+)*(?:\.\p{Nd}+)?/gu) || [];
+    const hasUngroundedNumber = numbers.some((value) => {
+      const digitsOnly = value.replace(/[^\p{Nd}]/gu, "");
+      const normalized = value.replaceAll(",", "");
+      return (
+        digitsOnly.length >= 3 &&
+        value !== financialFraudHelpline &&
+        !observedNumbers.has(normalized)
+      );
+    });
+    if (hasUngroundedNumber) {
+      return false;
+    }
 
-          return !/\b(?:call|dial|phone|text|sms)\s*[:(]?\s*\+?(?!1930\b)\d+/i.test(sentence);
-        });
+    return !/\b(?:call|dial|phone|text|sms)\s*[:(]?\s*\+?(?!1930\b)\d+/i.test(sentence);
+  });
+}
 
-      return safeSentences.join(" ");
-    })
-    .filter(Boolean);
+function splitReplySentences(content) {
+  const formattedSpans = [...content.matchAll(replyInlinePattern)];
+  const sentences = [];
+  let start = 0;
+  let separator = "";
 
-  return safeParagraphs.join("\n\n").trim();
+  for (const gap of content.matchAll(/(?<=[.!?।！？])[^\S\r\n]+(?=\S)/gu)) {
+    const inFormattedText = formattedSpans.some(
+      (span) => gap.index >= span.index && gap.index < span.index + span[0].length
+    );
+    const sentence = content.slice(start, gap.index);
+    const endsInAbbreviation = /\b(?:e\.g\.|i\.e\.|mr\.|ms\.|dr\.)$/iu.test(sentence);
+    if (inFormattedText || endsInAbbreviation) {
+      continue;
+    }
+
+    sentences.push({ sentence, separator });
+    start = gap.index + gap[0].length;
+    separator = gap[0];
+  }
+
+  sentences.push({ sentence: content.slice(start), separator });
+  return sentences;
+}
+
+function filterReplySentences(text, keepSentence) {
+  const safeLines = [];
+  let itemNumber = 0;
+
+  for (const line of replyLines(text)) {
+    if (!line.trim()) {
+      safeLines.push(line);
+      continue;
+    }
+
+    // Keep a marker with its content so a numbered item is not split at its period.
+    const prefix = line.match(/^\s*(?:(?:#{1,6}|[-*+•▪◦]|\p{Nd}+[.)])\s+)?/u)[0];
+    const isNumbered = Boolean(line.match(replyListItemPattern)?.[2]);
+    let safeContent = "";
+
+    for (const { sentence, separator } of splitReplySentences(line.slice(prefix.length))) {
+      if (sentence && keepSentence(sentence, prefix)) {
+        safeContent += (safeContent ? separator : "") + sentence;
+      }
+    }
+
+    if (!safeContent.trim()) {
+      continue;
+    }
+    if (isNumbered) {
+      itemNumber += 1;
+      safeLines.push(`${itemNumber}. ${safeContent}`);
+    } else {
+      itemNumber = 0;
+      safeLines.push(prefix + safeContent);
+    }
+  }
+
+  return safeLines.join("\n").trim();
 }
 
 function categoryId(value, language) {
@@ -719,6 +787,7 @@ function extractAndValidateFacts({
   now,
   createdAt,
   paymentSupported,
+  askedField,
   conflicts,
   dateAnchors,
   conflictDateAnchors,
@@ -770,6 +839,9 @@ function extractAndValidateFacts({
       continue;
     }
     if (field === "profile" && !profileIdentifier(value, answers.platform)) {
+      continue;
+    }
+    if (field === "reference" && !isConfirmation && !isTransactionReference(value, sourceText, askedField === field && !source)) {
       continue;
     }
     if (!value || !["stated", "uncertain", "correction", "confirmation"].includes(entry.kind)) {
@@ -857,6 +929,7 @@ function extractAndValidateFacts({
 
 function applyDirectAnswerFallbacks({
   category,
+  language,
   fields,
   answers,
   oldAnswers,
@@ -866,6 +939,8 @@ function applyDirectAnswerFallbacks({
   skippedField,
   marker,
   askedField,
+  askedQuestion,
+  paymentSupported,
   dateAnchors,
 }) {
   // Backfill a missing description when the user stated multiple non-date facts for a specific category.
@@ -883,22 +958,28 @@ function applyDirectAnswerFallbacks({
     }
   }
 
+  const trimmedLatest = latest.trim();
+  const yesOrNo = askedField && isYesNoQuestion(askedQuestion, askedField) &&
+    [words("replyYes", language), words("replyNo", language)].some((value) =>
+      comparable(trimmedLatest.replace(/[.!।]$/u, "")) === comparable(value)
+    );
+
   if (skippedField && fields.includes(skippedField) && !hasFact(answers[skippedField])) {
     answers[skippedField] = marker;
   } else if (
     askedField &&
     fields.includes(askedField) &&
     !hasFact(answers[askedField]) &&
-    !specialValues.includes(answers[askedField]) &&
+    (!specialValues.includes(answers[askedField]) || yesOrNo) &&
     latest &&
     !/[?？]/.test(latest)
   ) {
-    const trimmedLatest = latest.trim();
     const isContactField = ["sender", "suspect", "recipient"].includes(askedField);
     const looksLikeContact =
       EMAIL_PATTERN.test(trimmedLatest) || INDIAN_PHONE_PATTERN.test(trimmedLatest);
-
     if (isContactField && trimmedLatest.length <= 200 && looksLikeContact) {
+      answers[askedField] = trimmedLatest;
+    } else if (yesOrNo) {
       answers[askedField] = trimmedLatest;
     } else if (
       explicitUnknown(trimmedLatest) &&
@@ -906,11 +987,23 @@ function applyDirectAnswerFallbacks({
       Object.keys(extracted).length === 0
     ) {
       answers[askedField] = UNKNOWN;
+    } else if (askedField === "time") {
+      const time = normalizeTime(trimmedLatest);
+      if (/^(?:Approximately )?\d{1,2}:\d{2} [AP]M$/.test(time)) {
+        answers.time = trimmedLatest;
+      }
+    } else if (
+      MONETARY_FIELDS.includes(askedField) && (askedField !== "loss" || paymentSupported) &&
+      /^₹[\d,]+(?:\.\d{1,2})?$/.test(normalizeAmount(trimmedLatest))
+    ) {
+      answers[askedField] = trimmedLatest;
+    } else if (askedField === "reference" && isTransactionReference(trimmedLatest, trimmedLatest, true)) {
+      answers.reference = trimmedLatest;
     }
   }
 
   // Handle a standalone relative or absolute date reply even when the model omitted it from facts.
-  const trimmedStandalone = latest ? latest.trim() : "";
+  const trimmedStandalone = trimmedLatest.replace(/[.।]$/u, "");
   const isStandaloneDate =
     trimmedStandalone &&
     trimmedStandalone.length <= 40 &&
@@ -1035,74 +1128,269 @@ function mergeActionsAndEvidence({
   };
 }
 
+// Follow-ups are separate from disputed facts in workspace.pending.
+export function replyQuestion(message) {
+  const lastParagraph = normalizeReplyNewlines(message?.text).trim().split(/\n\s*\n/u).at(-1);
+  return normalizeReplyNewlines(message?.question) || (/[?？]$/u.test(lastParagraph || "") ? lastParagraph : "");
+}
+
+export function followUpHistory(messages) {
+  const history = new Map();
+  let turnsAgo = 0;
+  let nextMessage;
+
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.role === "assistant") {
+      const question = replyQuestion(message);
+      const field = message.field || "";
+      const key = field || comparable(question);
+      if (key) {
+        const previous = history.get(key);
+        if (previous) {
+          previous.count += 1;
+        } else {
+          history.set(key, {
+            field, question, turnsAgo, count: 1,
+            declined: nextMessage?.role === "user" && (
+              specialValues.includes(nextMessage.text) ||
+              (nextMessage.text?.length <= 80 && explicitUnknown(nextMessage.text))
+            ),
+          });
+        }
+      }
+      turnsAgo += 1;
+    }
+    nextMessage = message;
+  }
+
+  return [...history.values()];
+}
+
+export function questionNeedsAnswer(field, view, answers, hasAttachments = false) {
+  return view.fields.includes(field) && !PRIVATE_FIELDS.includes(field) &&
+    !specialValues.includes(answers[field]) &&
+    (!hasFact(answers[field]) || view.state.conflicts?.[field] || view.state.pending?.includes(field)) &&
+    (field !== "evidence" || (
+      !hasAttachments && !view.evidence.some(({ status }) => ["available", "uploaded"].includes(status))
+    ));
+}
+
+function isYesNoQuestion(question, field) {
+  const yesNoQuestion = /^(?:(?:did|do|does|has|have|had|is|are|was|were|would you like)\s|kya\s|क्या\s|ਕੀ\s)/iu;
+  const yesNoField = !field || ["bank", "disclosed", "evidence", "recovery", "reported", "safety"].includes(field);
+  return yesNoField && yesNoQuestion.test(question.trim()) && /[?？]$/u.test(question);
+}
+
+export function quickReplyOptions(suggestions, question, field, language) {
+  if (!isYesNoQuestion(question, field)) {
+    return [];
+  }
+
+  // Use neutral answers so suggestions cannot supply incident details.
+  const options = new Set();
+  for (const suggestion of takeLimitedList(suggestions, 10)) {
+    if (typeof suggestion !== "string") {
+      continue;
+    }
+    const answer = comparable(suggestion).replace(/^[*_]+|[.!।*_]+$/gu, "");
+    if (!/^(?:no|nope|nahi|nahin|नहीं|ਨਹੀਂ)$/iu.test(answer) && explicitUnknown(answer)) {
+      continue;
+    }
+    if (/^(?:yes|yeah|yep|haan|han|ji haan|हाँ|हां|जी हाँ|ਜੀ ਹਾਂ|ਹਾਂ)(?:$|[,!।])/iu.test(answer)) {
+      options.add(words("replyYes", language));
+    } else if (/^(?:no|nope|nahi|nahin|नहीं|ਨਹੀਂ)(?:$|[,!।])/iu.test(answer)) {
+      options.add(words("replyNo", language));
+    }
+  }
+  return [...options];
+}
+
+function requestsAdvice(text) {
+  return /[?？]|^(?:how|why|where|what should|please (?:tell|explain|help|show)|explain|help me)\b|कैसे|क्या करूँ|बताइए|ਕਿਵੇਂ|ਕੀ ਕਰਾਂ|ਦੱਸੋ|\b(?:kaise|kya karun|kya karu|bataiye)\b/iu.test(text);
+}
+
+function replyWords(text) {
+  const plain = comparable(text).replace(/\[([^\]]+)\]\([^)]*\)/gu, "$1");
+  return plain.match(/[\p{L}\p{M}\p{N}]+/gu) || [];
+}
+
+function sameReplyPoint(first, second) {
+  if (first.join(" ") === second.join(" ")) {
+    return first.length > 0;
+  }
+  if (first.length < 6 || second.length < 6) {
+    return false;
+  }
+
+  const numbers = (words) => words.filter((word) => /\p{Nd}/u.test(word)).join(" ");
+  const negatives = (words) => words.filter((word) =>
+    /^(?:no|not|never|don|without|मत|नहीं|बिना|ਨਾ|ਨਹੀਂ|ਬਿਨਾਂ|nahi|nahin|mat|bina)$/iu.test(word)
+  ).join(" ");
+  if (numbers(first) !== numbers(second) || negatives(first) !== negatives(second)) {
+    return false;
+  }
+
+  const unique = new Set(second);
+  const shared = new Set(first.filter((word) => unique.has(word))).size;
+  return shared / Math.max(new Set(first).size, unique.size) >= 0.85;
+}
+
+function advicePoint(sentence) {
+  const text = comparable(sentence);
+  const words = replyWords(text);
+  const topics = [];
+
+  const hasNegation = /\b(?:not|never|don['’]t|nahi|nahin|mat)\b|नहीं|मत |ਨਹੀਂ|ਨਾ /iu.test(text);
+  if (words.length <= 25 && !hasNegation) {
+    if (/\b1930\b/u.test(text) && /\b(?:call|dial|helpline)\b|कॉल|फोन|हेल्पलाइन|ਕਾਲ|ਫ਼ੋਨ|ਹੈਲਪਲਾਈਨ/iu.test(text)) {
+      topics.push("helpline");
+    }
+    const contactBank = /\b(?:contact|notify|inform|call)\b.{0,24}\b(?:bank|payment provider)\b|\bbank\b.{0,20}\bbatayein\b|बैंक.{0,30}(?:संपर्क|सूचित|बताएँ)|ਬੈਂਕ.{0,30}(?:ਸੰਪਰਕ|ਸੂਚਿਤ)/iu;
+    if (contactBank.test(text)) {
+      topics.push("bank");
+    }
+    if (/^(?:i(?:'m| am) sorry|i understand (?:how|this)|मुझे (?:खेद|अफ़सोस)|ਮੈਨੂੰ ਅਫ਼ਸੋਸ|mujhe afsos)/iu.test(text)) {
+      topics.push("sympathy");
+    }
+  }
+
+  return { words, topics };
+}
+
+function sameAdvicePoint(first, second) {
+  if (sameReplyPoint(first.words, second.words)) {
+    return true;
+  }
+  return first.topics.length > 0 && first.topics.every((topic) => second.topics.includes(topic));
+}
+
+function removeRepeatedAdvice(reply, messages, latest, adviceRequested, urgentActions) {
+  const previous = [];
+  for (const message of messages) {
+    const question = replyQuestion(message);
+    const fullText = normalizeReplyNewlines(message.text);
+    const text = question && fullText.endsWith(question) ? fullText.slice(0, -question.length) : fullText;
+    filterReplySentences(text, (sentence) => {
+      previous.push(advicePoint(sentence));
+      return false;
+    });
+  }
+
+  const requestWords = new Set(replyWords(latest).filter((word) => word.length >= 4));
+  const asksWhatToDo = /\b(?:what (?:now|next|should i do|do i do)|which steps)\b|क्या करूँ|ਕੀ ਕਰਾਂ|\bkya karu(?:n)?\b/iu.test(latest);
+  const shown = [];
+  let repeatedPoints = 0;
+
+  return filterReplySentences(reply, (sentence) => {
+    const point = advicePoint(sentence);
+    if (shown.some((entry) => sameAdvicePoint(point, entry))) {
+      return false;
+    }
+    if (previous.some((entry) => sameAdvicePoint(point, entry))) {
+      const requested = adviceRequested && (asksWhatToDo || point.words.some((word) => requestWords.has(word)));
+      const newlyUrgent = urgentActions.some((id) => urgentActionCovered(id, sentence));
+      const relevant = requested || newlyUrgent;
+      if (!relevant || point.topics.includes("sympathy") || repeatedPoints >= 2) {
+        return false;
+      }
+      repeatedPoints += 1;
+    }
+    shown.push(point);
+    return true;
+  });
+}
+
 function selectFollowUpQuestion({
-  output,
-  category,
-  related,
-  fields,
-  answers,
-  conflicts,
-  pending,
-  reply,
-  language,
-  observedContext,
+  output, complaint, view, answers, history, skippedField, observedContext,
+  adviceRequested, shortDetail, hasAttachments, changedIssues,
 }) {
-  let next = output.nextQuestion;
-  const important = [category, ...related].flatMap(
-    (id) => getCategoryConfig(id).importantFields
+  const { language } = complaint;
+  const important = new Set(view.importantMissing);
+  const reviewed = view.state.reviewed;
+  const isOpen = (field) => field !== skippedField &&
+    questionNeedsAnswer(field, view, answers, hasAttachments);
+  const canAsk = (field, previous) => !previous || changedIssues.has(field) || (
+    !previous.declined && previous.turnsAgo >= QUESTION_COOLDOWN &&
+    previous.count < (important.has(field) || view.state.conflicts?.[field] ? 2 : 1)
   );
-  const priorityField = important.find(
-    (field) =>
-      fields.includes(field) &&
-      !hasFact(answers[field]) &&
-      !specialValues.includes(answers[field])
-  );
 
-  let selectedFallback = false;
-  const shouldAskPriorityInstead =
-    hasFact(answers.description) &&
-    dateFields.includes(next?.field) &&
-    hasFact(answers.discoveryDate) &&
-    next.field !== "discoveryDate" &&
-    !important.includes(next.field) &&
-    priorityField;
-
-  if (shouldAskPriorityInstead) {
-    next = { field: priorityField, text: fieldQuestion(priorityField, language) };
-    selectedFallback = true;
+  const next = output.nextQuestion;
+  const field = typeof next?.field === "string" ? next.field : "";
+  const question = replyText(next?.text, language, 350, observedContext);
+  const questionWords = replyWords(question);
+  const matchingQuestion = history.find((item) => sameReplyPoint(questionWords, replyWords(item.question)));
+  const previousAsk = history.find((item) => field && item.field === field) || matchingQuestion;
+  const alreadyAnswered = matchingQuestion?.field && !isOpen(matchingQuestion.field);
+  const discoveryIsKnown = view.state.conflicts?.discoveryDate === undefined && hasFact(answers.discoveryDate);
+  const unnecessaryDate = dateFields.includes(field) && field !== "discoveryDate" &&
+    !important.has(field) && discoveryIsKnown && !hasFact(answers[field]);
+  if (
+    (field || question) && (!field || isOpen(field)) && canAsk(field, previousAsk) &&
+    !alreadyAnswered && !unnecessaryDate && (!reviewed || changedIssues.has(field) || !view.ready)
+  ) {
+    const text = question || (field && fieldQuestion(field, language));
+    return {
+      questionField: field,
+      questionText: text,
+      suggestions: question ? quickReplyOptions(output.suggestions, question, field, language) : [],
+    };
   }
 
-  const fieldNeedsAnswer =
-    next?.field &&
-    fields.includes(next.field) &&
-    ((!hasFact(answers[next.field]) && !specialValues.includes(answers[next.field])) ||
-      conflicts[next.field] ||
-      pending.has(next.field));
-  const allowedQuestion = !next?.field || fieldNeedsAnswer;
-
-  let questionText =
-    reply && allowedQuestion ? replyText(next?.text, language, 350, observedContext) : "";
-
-  if (reply && allowedQuestion && next?.field && next?.text && !questionText) {
-    questionText = fieldQuestion(next.field, language);
-    selectedFallback = true;
+  // If a detail-taking turn stalled, prefer a relevant question the user has not seen.
+  if (
+    field && !adviceRequested && !reviewed && (field !== skippedField || view.ready) &&
+    (shortDetail || unnecessaryDate || previousAsk)
+  ) {
+    const alternative = [...changedIssues, ...important].find((id) =>
+      id !== field && isOpen(id) && !history.some((item) => item.field === id) &&
+      !(view.actions.some((action) => action.id === "payment") && (
+        (id === "date" && hasFact(answers.transactionDate)) ||
+        (id === "transactionDate" && hasFact(answers.date))
+      ))
+    );
+    if (alternative) {
+      return { questionField: alternative, questionText: fieldQuestion(alternative, language), suggestions: [] };
+    }
   }
 
-  let suggestions = [];
-  if (questionText && !selectedFallback) {
-    const cleaned = takeLimitedList(output.suggestions, 3)
-      .map((item) => replyText(item, language, 72, observedContext))
-      .filter(
-        (item) => item && !INSTRUCTION_SUGGESTION_PATTERN.test(item) && !/[?？]$/.test(item)
-      );
-    suggestions = [...new Set(cleaned)];
-  }
+  return { questionField: "", questionText: "", suggestions: [] };
+}
 
-  return {
-    questionField: questionText && next?.field ? next.field : "",
-    questionText,
-    suggestions,
-  };
+function urgentActionCovered(id, reply) {
+  const evidence = {
+    payment: /\b1930\b/u,
+    social: /recover|reset|change (?:your |reused )?password|two.step|रिकवरी|पासवर्ड बदल|ਰਿਕਵਰੀ|ਪਾਸਵਰਡ ਬਦਲ/iu,
+    danger: /emergency|आपात|ਐਮਰਜੈਂਸੀ|surakshit/iu,
+  }[id];
+  return Boolean(evidence?.test(reply));
+}
+
+function renewedRisk(action, verifiedRisks) {
+  const change = /\b(?:another|second|new)\s+(?:debit|transfer|payment|login|threat)\b|\b(?:debited|locked out|threatened) again\b|फिर से|दोबारा|ਮੁੜ|ਦੁਬਾਰਾ|\bdobara\b/iu;
+  return verifiedRisks.some(({ id, quote }) => RISK_CATEGORY_MAP[id] === action && change.test(quote));
+}
+
+function urgentActionsForTurn(actions, previous, messages, verifiedRisks, adviceRequested) {
+  return Object.keys(actions).filter((id) => {
+    if (actions[id] !== "urgent") {
+      return false;
+    }
+    if (renewedRisk(id, verifiedRisks)) {
+      return true;
+    }
+    if (previous.completed?.includes(id)) {
+      return false;
+    }
+    if (previous.actions?.[id] !== "urgent") {
+      return true;
+    }
+
+    const lastReminder = messages.findIndex((message) => message.urgentActions?.includes(id));
+    const turnsSinceReminder = lastReminder < 0 ? messages.length : lastReminder;
+    const riskStillActive = verifiedRisks.some((risk) => RISK_CATEGORY_MAP[risk.id] === id);
+    return turnsSinceReminder >= URGENT_REMINDER_INTERVAL && (adviceRequested || riskStillActive);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1117,7 +1405,8 @@ export function mergeAssistance(
   skippedField,
   marker = SKIPPED,
   sources = [],
-  askedField = ""
+  askedField = "",
+  hasAttachments = false
 ) {
   const { language, category: previousCategory } = complaint;
   if (!VALID_STAGES.includes(output?.stage)) {
@@ -1135,12 +1424,13 @@ export function mergeAssistance(
     .filter(hasFact)
     .join(" ");
 
-  const reply = replyText(output?.reply, language, 1800, observedContext);
-  if (!reply && !output.facts) {
+  const validatedReply = replyText(output.reply, language, 1800, observedContext);
+  const proposedQuestion = replyText(output.nextQuestion?.text, language, 350, observedContext);
+  const invalidReply = Boolean(output.reply && !validatedReply);
+  if (!validatedReply && !output.facts && (!proposedQuestion || invalidReply)) {
     return null;
   }
 
-  const replyMessage = reply || words("workspaceOffline", language);
   const previous = oldAnswers._assistance || {};
 
   const verifiedRisks = takeLimitedList(output.risks, 5).filter(
@@ -1185,6 +1475,7 @@ export function mergeAssistance(
     now,
     createdAt: complaint.createdAt,
     paymentSupported,
+    askedField,
     conflicts,
     dateAnchors,
     conflictDateAnchors,
@@ -1194,6 +1485,7 @@ export function mergeAssistance(
 
   applyDirectAnswerFallbacks({
     category,
+    language,
     fields,
     answers,
     oldAnswers,
@@ -1203,6 +1495,8 @@ export function mergeAssistance(
     skippedField,
     marker,
     askedField,
+    askedQuestion: askedField ? replyQuestion(complaint.messages.at(-1)) : "",
+    paymentSupported,
     dateAnchors,
   });
 
@@ -1273,28 +1567,69 @@ export function mergeAssistance(
     reviewed: Boolean(previous.reviewed && !factsChanged),
   };
 
+  const view = assistanceView({ ...complaint, category, answers });
+  const history = followUpHistory(complaint.messages);
+  const recentReplies = complaint.messages
+    .filter((message) => message.role === "assistant" && typeof message.text === "string")
+    .slice(-8)
+    .reverse();
+  const adviceRequested = requestsAdvice(latest);
+  const shortDetail = recentReplies.length > 0 && !adviceRequested && (
+    Boolean(skippedField) || (factsChanged && replyWords(latest).length <= 12)
+  );
+  const changedIssues = new Set(fields.filter((field) =>
+    (conflicts[field] && conflicts[field] !== previous.conflicts?.[field]) ||
+    (pending.has(field) && !previous.pending?.includes(field))
+  ));
   const { questionField, questionText, suggestions } = selectFollowUpQuestion({
-    output,
-    category,
-    related,
-    fields,
-    answers,
-    conflicts,
-    pending,
-    reply,
-    language,
-    observedContext,
+    output: invalidReply ? {} : output,
+    complaint, view, answers, history, skippedField, observedContext,
+    adviceRequested, shortDetail, hasAttachments, changedIssues,
   });
 
-  const message = {
-    text: replyMessage + (questionText ? `\n\n${questionText}` : ""),
-    language,
-    suggestions,
-  };
+  const advice = proposedQuestion && validatedReply.endsWith(proposedQuestion)
+    ? validatedReply.slice(0, -proposedQuestion.length).trim()
+    : validatedReply;
+  const urgentActions = urgentActionsForTurn(actions, previous, recentReplies, verifiedRisks, adviceRequested);
+  let body = removeRepeatedAdvice(advice, recentReplies, latest, adviceRequested, urgentActions);
+  if (shortDetail && urgentActions.length === 0 && replyWords(body).length > 24) {
+    body = "";
+  }
+  if (!body && corrections.length > 0) {
+    body = words("saved", language);
+  }
+  const guidance = urgentActions.filter((id) => !urgentActionCovered(id, body)).map((id) => {
+    const action = id === "danger" ? words("danger", language) : getCategoryConfig(id).safetyGuidance[language];
+    return action?.split(/(?<=[.!?।])\s+/u)[0];
+  });
+
+  const reviewReady = view.ready && !view.state.reviewed && !questionText && !adviceRequested &&
+    !invalidReply && view.conflicts.length === 0 && pending.size === 0 &&
+    (view.importantMissing.length === 0 || (shortDetail && output.stage === "prepare"));
+  const showReview = reviewReady && !complaint.messages.some(({ reviewSuggested }) => reviewSuggested);
+  const review = words("workspaceDraftAvailable", language);
+  const mentionsReview = /\bpreview\b|पूर्वावलोकन|ਝਲਕ|मसौदा (?:देखें|जाँचें)|ਖਰੜਾ (?:ਵੇਖੋ|ਜਾਂਚੋ)/iu.test(body);
+  if (showReview && !mentionsReview) {
+    body = [body, review].filter(Boolean).join("\n\n");
+  }
+
+  const parts = [...guidance, body, questionText].filter(Boolean);
+  const fallbackText = invalidReply ? words("workspaceOffline", language) :
+    (factsChanged ? words("saved", language) : words("workspaceContinue", language));
+  const message = { text: parts.join("\n\n") || fallbackText, language, suggestions };
   if (questionField) {
     message.field = questionField;
   }
-  if (!reply) {
+  if (questionText) {
+    message.question = questionText;
+  }
+  if (urgentActions.length) {
+    message.urgentActions = urgentActions;
+  }
+  if (showReview) {
+    message.reviewSuggested = true;
+  }
+  if (invalidReply) {
     message.source = "aiInvalid";
   }
 

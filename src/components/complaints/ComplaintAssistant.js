@@ -10,7 +10,9 @@ import { starters } from "@/config/starters";
 import { useResource } from "@/hooks/useResource";
 import { useText } from "@/hooks/useText";
 import { api } from "@/lib/api";
-import { assistanceView, hasFact } from "@/lib/complaints/assistance";
+import {
+  assistanceView, hasFact, questionNeedsAnswer, quickReplyOptions, replyQuestion,
+} from "@/lib/complaints/assistance";
 import { isRequired, label, NOT_APPLICABLE, sensitive } from "@/lib/complaints/workflow";
 import { words } from "@/locales/portal";
 import ChatHistory from "./ChatHistory";
@@ -409,11 +411,14 @@ export default function ComplaintAssistant({ initialId, initialStarter, suggeste
     w,
   };
 
-  const canSkipField = Boolean(hasMatchingReply && !attachment && lastReply.field);
+  const hasCurrentQuestion = hasMatchingReply && !attachment &&
+    (!lastReply.field || questionNeedsAnswer(lastReply.field, view, answers, files.length > 0));
+  const canSkipField = Boolean(hasCurrentQuestion && lastReply.field);
   const notApplicableLabel =
     canSkipField && !isRequired(lastReply.field) ? label(NOT_APPLICABLE, language) : "";
-  const suggestions =
-    hasMatchingReply && !attachment ? lastReply.suggestions : undefined;
+  const suggestions = hasCurrentQuestion
+    ? quickReplyOptions(lastReply.suggestions, replyQuestion(lastReply), lastReply.field, language)
+    : undefined;
 
   return (
     <main
