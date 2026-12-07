@@ -55,6 +55,7 @@ export default function ComplaintEditForm({
 
   function handleSubmit(e) {
     e.preventDefault();
+    // Submit only fields relevant to the currently selected complaint categories.
     const filteredAnswers = Object.fromEntries(
       editFields.filter((id) => answers[id] !== undefined).map((id) => [id, answers[id]]),
     );
@@ -62,6 +63,7 @@ export default function ComplaintEditForm({
     const trimmedNarrative = narrative.trim();
     const narrativeChanged =
       trimmedNarrative !== visibleNarrative;
+    // Clearing a custom narrative asks the server to regenerate it from the complaint details.
     const clearedNarrative = narrativeChanged && !trimmedNarrative;
 
     onSave({

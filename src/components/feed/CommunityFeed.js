@@ -110,6 +110,7 @@ function Results({ type, query, lang, t }) {
   const cursor = pages.at(-1);
 
   useEffect(() => {
+    // Cancel requests from the previous query or page when this effect is replaced.
     const stop = new AbortController();
     const params = new URLSearchParams({ type, q: query });
     if (cursor) {
@@ -159,6 +160,7 @@ function Results({ type, query, lang, t }) {
         posts: previous.posts.map((post) => (post.id === id ? { ...post, ...votes } : post)),
       };
     });
+    // Refresh the current page after applying the returned vote counts.
     setRevision((value) => value + 1);
   }
 

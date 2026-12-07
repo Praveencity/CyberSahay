@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { api } from "@/lib/api";
 import { validEmail } from "@/lib/account-validation";
 import { useText } from "@/hooks/useText";
@@ -30,12 +31,10 @@ export default function AdminPanel() {
   // Clear stale feedback when searching for a different email address.
   function handleEmailChange(event) {
     setEmailInput(event.target.value);
-    if (error) {
-      setError("");
-    }
-    if (successMessage) {
-      setSuccessMessage("");
-    }
+    setSelectedAccount(null);
+    setSelectedRole("");
+    setError("");
+    setSuccessMessage("");
   }
 
   // Look up a Member or Guide editor account first so role saves include its expected current role.
@@ -150,19 +149,16 @@ export default function AdminPanel() {
 
   return (
     <main className="editorial">
-      <h1>
-        {t(
-          "Admin dashboard",
-          "प्रशासक डैशबोर्ड",
-          "ਪ੍ਰਬੰਧਕ ਡੈਸ਼ਬੋਰਡ",
-          "Admin dashboard"
-        )}
-      </h1>
+      <h1>{w("adminDashboard")}</h1>
 
-      <AdminFeed />
+      <div className="portal-actions">
+        <a className="portal-primary" href="#admin-roles-title">{w("manageRoles")}</a>
+        <a className="portal-secondary" href="#admin-feed-title">{w("adminPublishPost")}</a>
+        <Link className="portal-secondary" href="/profile">{w("profile")}</Link>
+      </div>
 
       <section className="stack" aria-labelledby="admin-roles-title">
-        <h2 id="admin-roles-title">{w("manageRoles")}</h2>
+        <h2 id="admin-roles-title" tabIndex={-1}>{w("manageRoles")}</h2>
         <p>{w("roleLookupHelp")}</p>
 
         <form className="card stack" onSubmit={handleAccountLookup}>
@@ -174,6 +170,7 @@ export default function AdminPanel() {
             onChange={handleEmailChange}
             maxLength={254}
             required
+            disabled={isLoading}
           />
 
           <div className="portal-actions">
@@ -243,6 +240,8 @@ export default function AdminPanel() {
         <Notice error={error} />
         <p role="status">{statusText}</p>
       </section>
+
+      <AdminFeed />
     </main>
   );
 }

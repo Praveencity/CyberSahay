@@ -17,6 +17,7 @@ export default function ComplaintConflictCheck({
     id: "saved-" + field,
     message: label(field, complaint.language) + " · " + [complaint.answers[field], alternative].filter(Boolean).join(" / "),
   }));
+  // Drafts without an assistance stage also run the document conflict checks.
   const conflicts = state?.stage ? savedConflicts : [...savedConflicts, ...detectConflicts(complaint)];
   if (conflicts.length === 0) {
     return null;

@@ -30,6 +30,7 @@ import {
 } from "./AwarenessShared";
 import { SafetyDiagram } from "./SafetyVisual";
 
+// List guides with a source entry first and include the remaining catalog entries after them.
 const FEATURED_TOPICS = Object.keys(guideSources);
 const ORDERED_TOPICS = [
   ...FEATURED_TOPICS,
@@ -37,6 +38,7 @@ const ORDERED_TOPICS = [
 ];
 const FEATURED_LIBRARY_SLUG = "digital-arrest";
 
+// Normalize Unicode compatibility forms and case for both the query and catalog text.
 function normalizeSearch(text) {
   return text.normalize("NFKC").toLowerCase();
 }
@@ -49,17 +51,21 @@ export default function AwarenessLibrary({
 }) {
   const { lang, selected, t } = useAwarenessLanguage(requestedLanguage);
   const [query, setQuery] = useState("");
+  // Store grid or list preference locally while navigation controls the library filters.
   const [viewMode, setViewMode] = useState("grid");
   const savedGuides = useSavedGuides();
+  // The saved-guides view waits for browser storage before showing its empty state.
   const isReady = !savedOnly || savedGuides !== null;
   const searchInputRef = useRef(null);
   const awarenessRef = useScrollReveal("awareness-library");
   useParallax(awarenessRef, "awareness-library");
 
+  // Treat an absent or unrecognized category from the URL as the full catalog.
   const activeGroup = Object.hasOwn(groups, selectedGroup) ? selectedGroup : "all";
   const searchTerms = normalizeSearch(query.trim()).split(/\s+/).filter(Boolean);
 
   const visibleSlugs = ORDERED_TOPICS.filter((slug) => {
+    // Apply bookmark and category filters before building the search text.
     if (savedOnly && !savedGuides?.includes(slug)) {
       return false;
     }
@@ -78,9 +84,11 @@ export default function AwarenessLibrary({
         " "
       )
     );
+    // Each search word must occur somewhere in the combined text.
     return searchTerms.every((term) => searchableText.includes(term));
   });
 
+  // Show the featured guide on the unfiltered library landing view.
   const showFeatured =
     !showFeed &&
     !savedOnly &&
@@ -94,10 +102,12 @@ export default function AwarenessLibrary({
 
   function handleClearSearch() {
     setQuery("");
+    // Return to the input when clearing removes the button that had focus.
     searchInputRef.current?.focus();
   }
 
   function handleSearchKeyDown(event) {
+    // Let the input method handle Escape while the user is composing text.
     if (event.key === "Escape" && query && !event.nativeEvent.isComposing) {
       event.preventDefault();
       handleClearSearch();
@@ -108,6 +118,7 @@ export default function AwarenessLibrary({
     if (!isReady) {
       return null;
     }
+    // English uses singular and plural labels. Other languages use the translated count label.
     if (lang === "en") {
       const noun = visibleSlugs.length === 1 ? "guide" : "guides";
       return `${visibleSlugs.length} ${noun}`;
@@ -267,6 +278,7 @@ export default function AwarenessLibrary({
                     </div>
                   </div>
 
+                  {/* Category links preserve the selected language and the saved-guides view. */}
                   <nav
                     className="library-filters"
                     aria-label={t(
@@ -295,9 +307,11 @@ export default function AwarenessLibrary({
                   </nav>
 
                   <div className="library-results-heading">
+                    {/* Announce the count as search and filters change. */}
                     <p className="guide-count" role="status" aria-busy={!isReady}>
                       {renderGuideCount()}
                     </p>
+                    {/* Switch collections while keeping the same topic filter and language. */}
                     <nav
                       className="library-views"
                       aria-label={t("Guide collection", "मार्गदर्शिका संग्रह", "ਗਾਈਡ ਸੰਗ੍ਰਹਿ")}
@@ -368,6 +382,7 @@ export default function AwarenessLibrary({
                   </article>
                 )}
 
+                {/* Distinguish an empty saved collection from filters that returned no guides. */}
                 {isReady && visibleSlugs.length === 0 ? (
                   <div className="library-empty">
                     <h3>

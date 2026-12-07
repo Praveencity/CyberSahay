@@ -587,11 +587,15 @@ const dictionary = {
   editorRole: ["Guide editor", "मार्गदर्शिका संपादक", "ਗਾਈਡ ਸੰਪਾਦਕ", "Guide editor"],
   memberRole: ["Member", "सदस्य", "ਮੈਂਬਰ", "Member"],
   adminRole: ["Admin", "प्रशासक", "ਪ੍ਰਬੰਧਕ", "Admin"],
+  adminDashboard: ["Admin dashboard", "प्रशासक डैशबोर्ड", "ਪ੍ਰਬੰਧਕ ਡੈਸ਼ਬੋਰਡ", "Admin dashboard"],
   "This account does not have Admin access.": [
     "This account does not have Admin access.", "इस खाते को प्रशासक की अनुमति नहीं है।",
     "ਇਸ ਖਾਤੇ ਨੂੰ ਪ੍ਰਬੰਧਕ ਦੀ ਪਹੁੰਚ ਨਹੀਂ ਹੈ।", "Is account ke paas Admin access nahi hai.",
   ],
   manageRoles: ["Manage account roles", "खाते की भूमिकाएँ प्रबंधित करें", "ਖਾਤੇ ਦੀਆਂ ਭੂਮਿਕਾਵਾਂ ਦਾ ਪ੍ਰਬੰਧ ਕਰੋ", "Account roles manage karein"],
+  adminPublishPost: ["Publish an awareness post", "जागरूकता पोस्ट प्रकाशित करें", "ਜਾਗਰੂਕਤਾ ਪੋਸਟ ਪ੍ਰਕਾਸ਼ਿਤ ਕਰੋ", "Awareness post publish karein"],
+  adminPostsLoading: ["Loading your awareness posts…", "आपकी जागरूकता पोस्ट लोड हो रही हैं…", "ਤੁਹਾਡੀਆਂ ਜਾਗਰੂਕਤਾ ਪੋਸਟਾਂ ਲੋਡ ਹੋ ਰਹੀਆਂ ਹਨ…", "Aapki awareness posts load ho rahi hain…"],
+  requestTimedOut: ["The request took too long. Try loading again.", "अनुरोध में ज़्यादा समय लगा। फिर से लोड करें।", "ਬੇਨਤੀ ਵਿੱਚ ਬਹੁਤ ਸਮਾਂ ਲੱਗਿਆ। ਮੁੜ ਲੋਡ ਕਰੋ।", "Request mein zyada samay laga. Dobara load karein."],
   roleLookupHelp: [
     "Enter the registered email address to change an account’s Member or Guide editor role.",
     "किसी खाते की सदस्य या मार्गदर्शिका संपादक भूमिका बदलने के लिए पंजीकृत ईमेल पता दर्ज करें।",

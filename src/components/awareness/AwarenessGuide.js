@@ -20,6 +20,7 @@ import {
 } from "./AwarenessShared";
 import GuideToolkit, { toolkitWordCount } from "./GuideToolkit";
 
+// Reuse one illustration per category for guides with a listed source.
 const GUIDE_COVERS = {
   messages: "/awareness/messages-illustration.webp",
   accounts: "/awareness/accounts-illustration.webp",
@@ -31,6 +32,7 @@ export default function AwarenessGuide({ slug, notes, requestedLanguage }) {
   const [title, summary, warning, next] = guideCopy(slug, lang);
   const guideRef = useScrollReveal(slug);
   const progressBarRef = useRef(null);
+  // The category supplies the toolkit, while the slug identifies the article and its source.
   const group = guideGroups[slug];
   const source = guideSources[slug];
   const cover = source && GUIDE_COVERS[group];
@@ -38,6 +40,7 @@ export default function AwarenessGuide({ slug, notes, requestedLanguage }) {
   const isSaved = savedGuides?.includes(slug) ?? false;
   const [activeSection, setActiveSection] = useState("warning-signs");
 
+  // Estimate reading time from the localized article, editor note, and checklist copy.
   const proseWordCount = [title, summary, warning, next, notes[lang]]
     .filter(Boolean)
     .join(" ")
@@ -45,8 +48,10 @@ export default function AwarenessGuide({ slug, notes, requestedLanguage }) {
     .split(/\s+/u)
     .filter(Boolean).length;
   const articleWords = proseWordCount + toolkitWordCount(group, t);
+  // Allow one minute for short guides and estimate longer ones at 150 words per minute.
   const readMinutes = Math.max(1, Math.round(articleWords / 150));
 
+  // Keep the contents links in reading order and include only notes shown in this language.
   const tocSections = [
     ["warning-signs", t("Warning signs", "चेतावनी के संकेत", "ਚੇਤਾਵਨੀ ਦੇ ਸੰਕੇਤ")],
     ["safety-check", t("A safer response", "सुरक्षित प्रतिक्रिया", "ਸੁਰੱਖਿਅਤ ਜਵਾਬ")],
@@ -57,6 +62,7 @@ export default function AwarenessGuide({ slug, notes, requestedLanguage }) {
       : []),
     ["official-reporting", t(...awarenessUiCopy.officialReportingHeading)],
   ];
+  // Reconnect the observer when the available section IDs change, including the editor note.
   const tocKey = tocSections.map(([id]) => id).join(",");
 
   useEffect(() => {
@@ -66,8 +72,10 @@ export default function AwarenessGuide({ slug, notes, requestedLanguage }) {
     }
 
     function updateProgress() {
+      // Measure the full page, including the sidebar and any editor note.
       const scrollable = document.documentElement.scrollHeight - window.innerHeight;
       const ratio = scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0;
+      // Update the bar directly to avoid re-rendering the article on every scroll event.
       bar.style.transform = `scaleX(${ratio})`;
     }
 
@@ -93,10 +101,12 @@ export default function AwarenessGuide({ slug, notes, requestedLanguage }) {
       return undefined;
     }
 
+    // Use an observation band near the top of the viewport to highlight the contents link.
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries.filter((entry) => entry.isIntersecting);
         if (visible.length > 0) {
+          // When multiple sections enter the band together, highlight the uppermost one.
           visible.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
           setActiveSection(visible[0].target.id);
         }
@@ -114,8 +124,10 @@ export default function AwarenessGuide({ slug, notes, requestedLanguage }) {
       return;
     }
     event.preventDefault();
+    // Use an instant jump when the reader has requested reduced motion.
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    // Update the section anchor in the current history entry.
     window.history.replaceState(null, "", `#${sectionId}`);
   }
 
@@ -183,12 +195,14 @@ export default function AwarenessGuide({ slug, notes, requestedLanguage }) {
               <p>{warning}</p>
             </section>
 
+            {/* Find the assistant starter for the guide category, which can span several topics. */}
             <AssistanceCallout
               article
               t={t}
               starter={starters.find(({ topic }) => topic === group)}
             />
 
+            {/* Reset checklist answers when opening a different guide. */}
             <GuideToolkit key={slug} group={group} t={t} />
 
             <section className="card guide-prose-card" id="next-steps">
@@ -196,6 +210,7 @@ export default function AwarenessGuide({ slug, notes, requestedLanguage }) {
               <p>{next || summary}</p>
             </section>
 
+            {/* Editor notes are published for individual languages. */}
             {notes[lang] && (
               <section className="card editor-note guide-prose-card" id="editor-note">
                 <h2>{t("Editor’s note", "संपादक का नोट", "ਸੰਪਾਦਕ ਦਾ ਨੋਟ")}</h2>
@@ -229,6 +244,7 @@ export default function AwarenessGuide({ slug, notes, requestedLanguage }) {
               <ul>
                 {relatedGuides.map((id) => (
                   <li key={id}>
+                    {/* Carry an explicit guide language through to the next article. */}
                     <Link href={awarenessPath({ slug: id, lang: selected })}>
                       {guideCopy(id, lang)[0]}
                     </Link>

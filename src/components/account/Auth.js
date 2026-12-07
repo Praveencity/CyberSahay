@@ -40,6 +40,7 @@ const SIGN_IN_FIELDS = [
   },
 ];
 
+// Reuse the sign-in fields with autocomplete settings for creating credentials.
 const REGISTER_FIELDS = [
   { name: "name", autoComplete: "name", maxLength: accountLimits.name },
   { ...SIGN_IN_FIELDS[0], autoComplete: "email" },
@@ -69,6 +70,7 @@ function validateFields(values, isRegister) {
     issues.email = "Invalid email address.";
   }
 
+  // Apply the new-password minimum only at registration so older passwords still work at sign-in.
   if (!values.password) {
     issues.password = "authPasswordRequired";
   } else if (!validPassword(values.password, isRegister)) {
@@ -140,9 +142,11 @@ export default function Auth({ register = false, returnPath }) {
   const [passwordsMatch, setPasswordsMatch] = useState(false);
 
   const touchedRef = useRef(new Set());
+  // Block a second submission even before React renders the disabled button.
   const submittingRef = useRef(false);
 
   const isAdminMode = !register && returnPath === "/admin";
+  // Registration for visitors arriving from Admin leads to the member dashboard.
   const nextPath = register && returnPath === "/admin" ? "/dashboard" : returnPath;
   const nextQuery = nextPath === "/dashboard" ? "" : `?next=${encodeURIComponent(nextPath)}`;
   const fields = register ? REGISTER_FIELDS : SIGN_IN_FIELDS;
@@ -157,6 +161,7 @@ export default function Auth({ register = false, returnPath }) {
 
     const values = Object.fromEntries(new FormData(form));
     const allIssues = validateFields(values, register);
+    // During field edits, show errors only for fields the user has interacted with.
     const touchedIssues = {};
 
     for (const [name, message] of Object.entries(allIssues)) {
@@ -183,6 +188,7 @@ export default function Auth({ register = false, returnPath }) {
     const values = Object.fromEntries(new FormData(form));
     const validationIssues = validateFields(values, register);
 
+    // A submit attempt reveals validation feedback for every field.
     fields.forEach(({ name }) => touchedRef.current.add(name));
     setError("");
     setIssues(validationIssues);
@@ -203,6 +209,7 @@ export default function Auth({ register = false, returnPath }) {
 
     try {
       const credentials = { email: values.email, password: values.password };
+      // Send only the fields the account API needs. Password confirmation stays in the form.
       const payload = register
         ? { ...credentials, action: "register", name: values.name, language: lang }
         : { ...credentials, action: "login", adminLogin: isAdminMode };
@@ -213,6 +220,7 @@ export default function Auth({ register = false, returnPath }) {
       }
 
       const destination = new URL(nextPath, location.origin);
+      // An explicit language in the assistant link takes priority over the account preference.
       const requestedLanguage =
         destination.pathname === "/assistant" && destination.searchParams.get("lang");
 
@@ -224,6 +232,7 @@ export default function Auth({ register = false, returnPath }) {
 
       location.assign(nextPath);
     } catch (err) {
+      // Route account API errors to their input when the user can correct a specific field.
       const fieldErrorMap = {
         "Invalid email address.": "email",
         "An account already exists for this email.": "email",
@@ -267,6 +276,7 @@ export default function Auth({ register = false, returnPath }) {
               <p>{w(introKey)}</p>
             </header>
 
+            {/* Use the form handlers to show localized feedback and focus the first invalid field. */}
             <form
               onSubmit={handleSubmit}
               noValidate

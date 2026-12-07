@@ -4,10 +4,11 @@ export function loginPath() {
 }
 
 // Send JSON or FormData requests to CyberSahay API routes and return parsed JSON.
-export async function api(url, method = "GET", data) {
+export async function api(url, method = "GET", data, { timeoutMs } = {}) {
+  const signal = timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined;
   let response;
   try {
-    const options = { method, cache: "no-store" };
+    const options = { method, cache: "no-store", signal };
     if (data instanceof FormData) {
       options.body = data;
     } else if (data !== undefined) {
@@ -16,10 +17,15 @@ export async function api(url, method = "GET", data) {
     }
     response = await fetch(url, options);
   } catch {
-    throw new Error("offline");
+    throw new Error(signal?.aborted ? "requestTimedOut" : "offline");
   }
 
-  const json = await response.json().catch(() => ({}));
+  const json = await response.json().catch(() => {
+    if (signal?.aborted) {
+      throw new Error("requestTimedOut");
+    }
+    return {};
+  });
   if (!response.ok) {
     if (response.status === 401 && url !== "/api/account") {
       location.assign(loginPath());

@@ -42,6 +42,7 @@ export default function ChatInput({
     resizeInput();
     let width = input.clientWidth;
 
+    // Recalculate after width changes because wrapping can change the required height.
     const observer = new ResizeObserver(() => {
       if (width !== input.clientWidth) {
         width = input.clientWidth;
@@ -86,10 +87,12 @@ export default function ChatInput({
     if (selectedFile) {
       handleSelectFile(selectedFile);
     }
+    // Reset the picker so choosing the same file again fires a change event.
     e.target.value = "";
   }
 
   function handleKeyDown(e) {
+    // Keep Enter available for text composition and multiline typing on touch devices.
     const isPlainEnter = e.key === "Enter" && !e.shiftKey;
     const isComposing = e.nativeEvent.isComposing || e.keyCode === 229;
     const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;

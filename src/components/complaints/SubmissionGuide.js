@@ -56,6 +56,7 @@ export default function SubmissionGuide({ complaint, files, t, w, onReport, disa
       reported: form.has("reported"),
     });
 
+    // Keep the older local acknowledgement until the change is saved to the complaint.
     if (saved) {
       try {
         localStorage.removeItem(ackStorageKey);

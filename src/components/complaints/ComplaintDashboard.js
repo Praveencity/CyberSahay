@@ -67,6 +67,7 @@ function FirstComplaint({ w }) {
 
 function ResumeComplaint({ complaint, w, lang }) {
   const id = encodeURIComponent(complaint.id);
+  // Format missing fields as a single list in the dashboard language.
   const missingLabels = new Intl.ListFormat(lang).format(
     complaint.importantMissing.map((field) => label(field, lang))
   );
@@ -172,6 +173,7 @@ function ReportingGuidance({ w }) {
 
 export default function ComplaintDashboard() {
   const { w, lang } = useText();
+  // One dashboard response supplies the totals, the draft to resume, and recent complaints.
   const { data, error, reload } = useResource("/api/complaints?view=dashboard");
   const loading = !data && !error;
   const signInRequired = error === "Please sign in.";

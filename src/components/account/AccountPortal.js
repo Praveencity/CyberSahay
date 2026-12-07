@@ -23,6 +23,7 @@ export function Profile() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  // Wait for the account check before redirecting a signed-out visitor.
   useEffect(() => {
     if (resource.data && !user) {
       location.replace(loginPath());
@@ -52,6 +53,7 @@ export function Profile() {
         return;
       }
       if (action === "update") {
+        // Apply the saved preference through the site's language provider.
         setLang(data.language);
         window.dispatchEvent(new Event("account-updated"));
       } else {

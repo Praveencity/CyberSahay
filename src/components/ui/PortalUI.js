@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { portalLanguages } from "@/config/languages";
 import { useLanguage } from "@/components/layout/LanguageProvider";
+import { useSiteAccount } from "@/components/layout/SiteShell";
 import { useText } from "@/hooks/useText";
 import { api } from "@/lib/api";
 import LanguageDropdown from "./LanguageDropdown";
@@ -75,12 +76,13 @@ export function LanguageSelect({
 // Shared sidebar layout for signed-in workspace pages.
 export function Workspace({ children, section }) {
   const { w } = useText();
+  const isAdmin = useSiteAccount()?.role === "ADMIN";
   const [error, setError] = useState("");
 
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef(null);
   const sections = [
-    ["rail", [
+    ["rail", isAdmin ? [["adminRole", "/admin", LayoutDashboard]] : [
       ["overview", "/dashboard", LayoutDashboard],
       ["complaints", "/complaints", FolderOpen],
       ["chats", "/complaints?filter=chats", MessagesSquare],

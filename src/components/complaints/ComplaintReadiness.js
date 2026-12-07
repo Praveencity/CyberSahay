@@ -22,6 +22,7 @@ export default function ComplaintReadiness({ complaint, files, onEdit, w }) {
   const pendingFields = (view.state.pending || []).filter((field) =>
     view.fields.includes(field)
   );
+  // A field can be both pending and conflicting. Show it only once.
   const issues = [
     ...new Set([...view.conflicts.map(([field]) => field), ...pendingFields]),
   ];

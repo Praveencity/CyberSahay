@@ -24,6 +24,7 @@ export default function LanguageDropdown({
   const menuId = useId();
 
   const isOpen = menuState === "open";
+  // Keep the options mounted during the close animation.
   const isMounted = menuState !== "closed";
 
   const clearCloseTimer = useCallback(() => {

@@ -6,6 +6,7 @@ import { OfficialReportingCard } from "./AwarenessShared";
 
 export default function InformationPage({ kind }) {
   const { t } = useLanguage();
+  // The About, Terms, and Privacy routes select copy through this shared component.
   const page = informationPagesCopy[kind];
 
   return (

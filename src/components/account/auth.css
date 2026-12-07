@@ -16,6 +16,7 @@
   background: var(--surface);
 }
 
+/* Place the form on the right on desktop while keeping it first in the markup. */
 .auth-form-panel {
   grid-column: 2;
   grid-row: 1;
@@ -89,6 +90,7 @@
   border-color: var(--warning-ink);
 }
 
+/* Match the form colors when the browser fills saved credentials. */
 .auth-field input:-webkit-autofill {
   -webkit-box-shadow: 0 0 0 60px var(--surface-raised) inset;
   -webkit-text-fill-color: var(--ink);
@@ -108,6 +110,7 @@
   outline-offset: -2px;
 }
 
+/* Keep the password text clear of the visibility toggle. */
 .auth-field .portal-password-wrap input {
   padding-inline-end: 3.25rem;
 }
@@ -201,6 +204,7 @@
   border-inline-end: 1px solid rgba(183, 160, 245, 0.18);
 }
 
+/* Stack the gradient layers behind the overview text and clip them to its bounds. */
 .auth-overview::before, .auth-overview::after {
   content: "";
   position: absolute;
@@ -308,6 +312,7 @@
   }
 }
 
+/* Collapse to the form on narrow screens so the inputs keep their available width. */
 @media (max-width: 800px) {
   .portal-auth-layout {
     width: min(100%, 490px);

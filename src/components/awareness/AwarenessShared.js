@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Bookmark, PhoneCall } from "lucide-react";
 import { useLanguage } from "@/components/layout/LanguageProvider";
+import { useSiteAccount } from "@/components/layout/SiteShell";
 import LanguageDropdown from "@/components/ui/LanguageDropdown";
 import { guideGroups } from "@/config/awareness";
 import { groups } from "@/config/awareness/groups";
@@ -21,6 +22,7 @@ export function useAwarenessLanguage(requestedLanguage) {
   // A supported language in the URL overrides the portal preference.
   const isSupported =
     typeof requestedLanguage === "string" && Object.hasOwn(awarenessLanguages, requestedLanguage);
+  // Preserve a supported URL override in links and use the portal preference as the display fallback.
   const selected = isSupported ? requestedLanguage : undefined;
   const lang = selected || portalLanguage;
 
@@ -36,6 +38,7 @@ export function AwarenessLanguageSelect({ slug, group, lang, saved, t }) {
   const { transition } = useLanguage();
   const labelText = t("Guide language", "मार्गदर्शिका की भाषा", "ਗਾਈਡ ਦੀ ਭਾਸ਼ਾ");
 
+  // Keep the guide language in the URL so it survives reloads and shared links.
   function handleLanguageChange(nextLang) {
     transition(() => {
       router.push(awarenessPath({ slug, group, lang: nextLang, saved }), { scroll: false });
@@ -70,6 +73,7 @@ export function CategoryBadge({ slug, t }) {
 }
 
 export function BookmarkGuide({ slug, title, saved, t }) {
+  // A guide card passes its title so the icon-only button can identify which guide it saves.
   const labelText = t("Save guide", "मार्गदर्शिका सहेजें", "ਗਾਈਡ ਸੰਭਾਲੋ");
 
   return (
@@ -88,6 +92,12 @@ export function BookmarkGuide({ slug, title, saved, t }) {
 }
 
 export function AssistanceCallout({ t, starter, article = false }) {
+  const user = useSiteAccount();
+  if (user?.role === "ADMIN") {
+    return null;
+  }
+
+  // Pass a guide-specific prompt as a suggestion so the reader can choose whether to use it.
   const href = starter ? `/assistant?suggest=${starter.id}` : "/assistant";
   const headingCopy = article
     ? awarenessUiCopy.assistanceArticleHeading
@@ -112,8 +122,10 @@ export function AssistanceCallout({ t, starter, article = false }) {
 
 export function OfficialReportingCard({ translate, id }) {
   const { t: portalText } = useLanguage();
+  // Guides pass their own translator. General information pages follow the portal language.
   const t = translate || portalText;
 
+  // Make the section focusable as an anchor target when callers supply an ID.
   return (
     <section tabIndex={id ? -1 : undefined} id={id} className="block card official-card">
       <PhoneCall size={23} aria-hidden="true" />

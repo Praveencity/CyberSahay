@@ -27,6 +27,7 @@ export default function ComplaintList({ filter }) {
   const activeFilter = ["drafts", "generated"].includes(filter) ? filter : "";
   const heading = activeFilter === "generated" ? "prepared" : activeFilter || section;
   const rows = [...(data?.complaints || []), ...extra];
+  // Before loading more, use the cursor from the first page. A null cursor marks the last page.
   const cursor = next === undefined ? data?.nextCursor : next;
   const term = search.trim().toLowerCase();
   const visibleRows = term ? rows.filter((complaint) => {

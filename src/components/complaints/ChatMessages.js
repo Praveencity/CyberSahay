@@ -245,6 +245,7 @@ export default function ChatMessages({
     count: loadingDraft ? null : messages.length,
   });
 
+  // Use the loaded message count as the baseline for distinguishing newly added messages.
   const [baselineCount, setBaselineCount] = useState(loadingDraft ? null : messages.length);
   const [isReadingHistory, setIsReadingHistory] = useState(false);
   const [writing, setWriting] = useState(null);
@@ -341,6 +342,7 @@ export default function ChatMessages({
     return () => window.clearInterval(timer);
   }, [writingKey]);
 
+  // Follow new messages at the bottom and preserve the scroll position while reading history.
   useLayoutEffect(() => {
     if (pending && !wasPendingRef.current) {
       atLatestRef.current = true;

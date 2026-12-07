@@ -34,6 +34,7 @@ const advice = {
   ],
 };
 
+// Count the same translated advice the toolkit renders for the guide's reading time.
 export function toolkitWordCount(group, t) {
   const entries = advice[group] || [];
   return entries.map((item) => t(...item)).join(" ").trim().split(/\s+/u).filter(Boolean).length;
@@ -46,6 +47,7 @@ export default function GuideToolkit({ group, t }) {
   const checkedCount = checked.length;
   const itemCount = items.length;
   const complete = checkedCount === itemCount;
+  // Translate the template before substituting counts so languages can choose their word order.
   const progress = t(
     "{done} of {total} complete",
     "{total} में से {done} पूरे",
@@ -90,6 +92,7 @@ export default function GuideToolkit({ group, t }) {
         </div>
         <p>{t("Use this as a personal reminder. These checks stay on this page and are not a report.", "इसे निजी याददिहानी के लिए इस्तेमाल करें। ये चेक इसी पेज पर रहते हैं और रिपोर्ट नहीं हैं।", "ਇਸ ਨੂੰ ਨਿੱਜੀ ਯਾਦਦਿਹਾਨੀ ਵਜੋਂ ਵਰਤੋ। ਇਹ ਚੈੱਕ ਇਸੇ ਪੰਨੇ ਉੱਤੇ ਰਹਿੰਦੇ ਹਨ ਅਤੇ ਰਿਪੋਰਟ ਨਹੀਂ ਹਨ।")}</p>
         {items.map((item) => {
+          // Use the base copy as a stable key so checks survive a language change.
           const key = item[0];
           const selected = checked.includes(key);
           return (

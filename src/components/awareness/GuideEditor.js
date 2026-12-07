@@ -49,6 +49,7 @@ export default function GuideEditor() {
         </select>
       </label>
 
+      {/* Give each topic and language its own form state. */}
       <Note key={topic + language} topic={topic} language={language} />
 
       <Link href={"/awareness/" + topic}>
@@ -65,6 +66,7 @@ export default function GuideEditor() {
 function Note({ topic, language }) {
   const { t } = useLanguage();
   const resource = useResource("/api/editor?" + new URLSearchParams({ topic, language }));
+  // Null means the editor is showing the saved note. An empty string is an edit that removes it.
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");

@@ -41,6 +41,7 @@ export default function ComplaintPreviewDialog({
   }
 
   function handleBackdropClick(e) {
+    // Clicks on the backdrop target the dialog itself.
     if (e.target === dialogRef.current) {
       dialogRef.current.close();
     }

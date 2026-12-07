@@ -107,6 +107,7 @@ export default function StoryShowcase({ lang }) {
   const values = Object.fromEntries(fields.map(([key, , value]) => [key, value]));
 
   function jumpToStage(progress) {
+    // Use the animation's scroll range when available and estimate it from the section otherwise.
     const trigger = ScrollTrigger.getById("home-story-trigger");
     let targetTop;
     if (trigger) {

@@ -28,6 +28,7 @@ export default function ChatHistory({
   locked,
   w,
 }) {
+  // Include the open draft first, even if the history request returned an older copy.
   const recentComplaints = [
     ...(currentComplaint ? [currentComplaint] : []),
     ...(listData?.complaints || []).filter((item) => item.id !== currentComplaint?.id),

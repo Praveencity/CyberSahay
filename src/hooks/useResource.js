@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
 // Load JSON data for a page and provide reload/setData helpers.
-export function useResource(url) {
+export function useResource(url, { timeoutMs } = {}) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
@@ -22,7 +22,7 @@ export function useResource(url) {
 
     async function load() {
       try {
-        const value = await api(url);
+        const value = await api(url, "GET", undefined, { timeoutMs });
         if (active) {
           setData(value);
         }
@@ -38,7 +38,7 @@ export function useResource(url) {
     return () => {
       active = false;
     };
-  }, [url, revision]);
+  }, [url, revision, timeoutMs]);
 
   const reload = useCallback(() => {
     setRevision((count) => count + 1);

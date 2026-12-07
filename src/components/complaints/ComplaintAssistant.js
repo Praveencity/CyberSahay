@@ -23,6 +23,7 @@ import IncidentPanel from "./IncidentPanel";
 import SubmissionGuide from "./SubmissionGuide";
 import "./assistant.css";
 
+// Match the attempted message and attachment against the changes to the saved draft.
 function checkDraftHasTurn(result, attempt) {
   if (!attempt || result.complaint.version <= attempt.version) {
     return false;
@@ -83,6 +84,7 @@ export default function ComplaintAssistant({ initialId, initialStarter, suggeste
   const currentComplaint = existingComplaint.data?.complaint || null;
   const files = existingComplaint.data?.files ?? [];
   const answers = currentComplaint?.answers || {};
+  // Existing conversations use their saved language. New drafts start in the portal language.
   const language = currentComplaint?.language || lang;
   const w = (key) => words(key, language);
   const t = (en, hi, pa) => translate(en, hi, pa, language);
@@ -122,6 +124,7 @@ export default function ComplaintAssistant({ initialId, initialStarter, suggeste
         view.state.timeline?.length > 0 ||
         view.state.pending?.length > 0)
   );
+  // Keep the manual panel preference scoped to the draft it was set on.
   const savedPreference = panelPreference.key === draftKey ? panelPreference.open : null;
   const isPanelOpen = savedPreference ?? hasUsefulIncidentInfo;
 
@@ -240,6 +243,7 @@ export default function ComplaintAssistant({ initialId, initialStarter, suggeste
         rememberDraftInUrl(draft.id);
       }
 
+      // Record the draft before sending so a later retry can check what was saved.
       lastAttemptRef.current = {
         text: answer,
         attachment: file,
@@ -334,6 +338,7 @@ export default function ComplaintAssistant({ initialId, initialStarter, suggeste
     setIsBusy(true);
     setError("");
     try {
+      // Wrap incident panel actions in workspace and send direct draft edits as top-level fields.
       const payload = edit.type ? { workspace: edit } : edit;
       const { complaint } = await api(`/api/complaints/${currentComplaint.id}`, "PATCH", {
         version: currentComplaint.version,

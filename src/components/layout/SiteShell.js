@@ -28,6 +28,7 @@ export function SiteAccountProvider({ children }) {
   const path = usePathname();
   const [user, setUser] = useState(null);
 
+  // Refresh the header's account state on navigation and ignore outdated responses.
   useEffect(() => {
     let active = true;
     fetch("/api/account", { cache: "no-store" })
@@ -57,11 +58,13 @@ export function Header() {
   const { t, lang, setLang } = useLanguage();
   const path = usePathname();
   const user = useSiteAccount();
+  const isAdmin = user?.role === "ADMIN";
 
   const [menuPath, setMenuPath] = useState(null);
   const [scrolled, setScrolled] = useState(false);
   const menuButtonRef = useRef(null);
   const navigationRef = useRef(null);
+  // Scope the open menu to the route where the visitor opened it.
   const isMenuOpen = menuPath === path;
 
   useEffect(() => {
@@ -86,7 +89,7 @@ export function Header() {
     ["/assistant", words("homeNavAssistant", lang)],
     ["/awareness", words("homeNavAwareness", lang)],
     ["/help", t("Help", "सहायता", "ਮਦਦ")],
-  ];
+  ].filter(([href]) => !isAdmin || href !== "/assistant");
 
   const isWorkspace = WORKSPACE_ROUTE.test(path);
   const activeHref = navItems.find(
@@ -94,10 +97,12 @@ export function Header() {
   )?.[0];
 
   const registerLabel = t("Register", "पंजीकरण", "ਰਜਿਸਟਰ");
-  const accountHref = user ? "/dashboard" : "/login";
-  const accountLabel = user
-    ? t("Dashboard", "डैशबोर्ड", "ਡੈਸ਼ਬੋਰਡ")
-    : t("Sign in", "लॉग इन", "ਲਾਗ ਇਨ");
+  const accountHref = isAdmin ? "/admin" : user ? "/dashboard" : "/login";
+  const accountLabel = isAdmin
+    ? words("adminRole", lang)
+    : user
+      ? t("Dashboard", "डैशबोर्ड", "ਡੈਸ਼ਬੋਰਡ")
+      : t("Sign in", "लॉग इन", "ਲਾਗ ਇਨ");
   const AccountIcon = user ? LayoutDashboard : CircleUser;
 
   let activeAccountState;
@@ -107,21 +112,14 @@ export function Header() {
     activeAccountState = "location";
   }
 
-  let accountExtra = null;
-  if (user?.role === "ADMIN") {
-    accountExtra = ["/admin", t("Admin", "प्रशासक", "ਪ੍ਰਬੰਧਕ")];
-  } else if (!user) {
-    accountExtra = ["/register", registerLabel];
-  }
-
-  const extraLink = accountExtra && (
+  const extraLink = !user && (
     <Link
       className="join-nav"
-      href={accountExtra[0]}
-      aria-current={path === accountExtra[0] ? "page" : undefined}
+      href="/register"
+      aria-current={path === "/register" ? "page" : undefined}
       onClick={() => setMenuPath(null)}
     >
-      {accountExtra[1]}
+      {registerLabel}
     </Link>
   );
 
@@ -224,6 +222,7 @@ export function Footer() {
   const { t, lang } = useLanguage();
   const path = usePathname();
   const user = useSiteAccount();
+  const isAdmin = user?.role === "ADMIN";
   const isAssistant = ASSISTANT_ROUTE.test(path);
   const footerRef = useScrollReveal(isAssistant ? "assistant" : path);
   const year = new Date().getFullYear();
@@ -258,10 +257,12 @@ export function Footer() {
               <li>
                 <Link href="/">{t("Home", "मुखपृष्ठ", "ਮੁੱਖ ਪੰਨਾ")}</Link>
               </li>
-              <li>
-                <Link href="/assistant">{words("homeNavAssistant", lang)}</Link>
-              </li>
-              {user && (
+              {!isAdmin && (
+                <li>
+                  <Link href="/assistant">{words("homeNavAssistant", lang)}</Link>
+                </li>
+              )}
+              {user && !isAdmin && (
                 <li>
                   <Link href="/dashboard">{t("Dashboard", "डैशबोर्ड", "ਡੈਸ਼ਬੋਰਡ")}</Link>
                 </li>

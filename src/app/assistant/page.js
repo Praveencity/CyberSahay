@@ -1,9 +1,15 @@
 import ComplaintAssistant from "../../components/complaints/ComplaintAssistant";
 import { starters } from "@/config/starters";
+import { current } from "@/lib/auth";
+import { redirect } from "next/navigation";
 
 export const viewport = { interactiveWidget: "resizes-content" };
 
 export default async function AssistantPage({ searchParams }) {
+  if ((await current())?.role === "ADMIN") {
+    redirect("/admin");
+  }
+
   const { id, starter, suggest } = await searchParams;
   const initialId = typeof id === "string" && id ? id : null;
   // Resuming an existing draft takes precedence over a starter prompt.

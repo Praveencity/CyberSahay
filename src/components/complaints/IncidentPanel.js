@@ -627,6 +627,7 @@ export default function IncidentPanel({
   const panelId = useId();
   const complaintHref = complaint ? `/complaints/${encodeURIComponent(complaint.id)}` : "";
 
+  // Keep the active tab and keyboard focus in sync when navigating the tab list.
   function handleTabKeyDown(e, index) {
     let nextIndex = null;
     if (e.key === "ArrowRight") {

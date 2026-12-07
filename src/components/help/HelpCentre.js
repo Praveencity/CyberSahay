@@ -8,6 +8,7 @@ import {
   ShieldAlert, ShieldCheck, Wrench, X,
 } from "lucide-react";
 import { useLanguage } from "@/components/layout/LanguageProvider";
+import { useSiteAccount } from "@/components/layout/SiteShell";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
 import {
   helpCategories, helpCopy, helpFaqEntries, helpPrivacyNotes,
@@ -88,6 +89,7 @@ function FaqItem({ entry, isOpen, onToggle, lang, categoryLabel, showCategoryLab
 
 export default function HelpCentre() {
   const { lang } = useLanguage();
+  const isAdmin = useSiteAccount()?.role === "ADMIN";
   const pageRef = useScrollReveal("help");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
@@ -107,6 +109,7 @@ export default function HelpCentre() {
     return queryMatches.filter((entry) => entry.categoryId === activeCategory);
   }, [queryMatches, activeCategory]);
 
+  // Count search matches across all categories so each filter shows its available results.
   const categoryCounts = useMemo(() => {
     const counts = { all: queryMatches.length };
     for (const category of helpCategories) {
@@ -135,6 +138,7 @@ export default function HelpCentre() {
     );
   }
 
+  // Apply the bulk toggle to visible entries and preserve the state of hidden entries.
   function handleExpandCollapseAll() {
     if (allVisibleOpen) {
       setOpenIds((previous) => previous.filter((id) => !visibleIds.includes(id)));
@@ -463,10 +467,12 @@ export default function HelpCentre() {
               <p>{pickHelpText(helpCopy.ctaBody, lang)}</p>
             </div>
             <div className="help-cta-actions">
-              <Link href="/assistant" className="btn help-cta-primary">
-                <span>{pickHelpText(helpCopy.ctaPrimary, lang)}</span>
-                <ArrowRight size={17} aria-hidden="true" />
-              </Link>
+              {!isAdmin && (
+                <Link href="/assistant" className="btn help-cta-primary">
+                  <span>{pickHelpText(helpCopy.ctaPrimary, lang)}</span>
+                  <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+              )}
               <Link href="/awareness" className="btn help-cta-secondary">
                 <span>{pickHelpText(helpCopy.ctaSecondary, lang)}</span>
               </Link>

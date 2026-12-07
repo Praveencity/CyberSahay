@@ -166,6 +166,7 @@ export default function ComplaintReview({ id, preview = false, initialEdit = fal
       downloadLink.href = href;
       downloadLink.download = "complaint-" + id.slice(-8) + ".pdf";
       downloadLink.click();
+      // Give the browser time to start the download before releasing the PDF URL.
       setTimeout(() => URL.revokeObjectURL(href), 10000);
       resource.setData(await api(url));
     } catch (e) {

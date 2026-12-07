@@ -134,6 +134,7 @@ export function LanguageProvider({ children }) {
   const { phase, phaseRef, pendingActionRef, runTransition } =
     useFadePhaseTransition(applyRootPhase);
 
+  // Read the browser cookie after mounting so the first render can also run on the server.
   useEffect(() => {
     const saved = getSavedLanguage();
     if (saved) {
@@ -142,6 +143,7 @@ export function LanguageProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    // Expose the active language to screen readers and other browser tools.
     document.documentElement.lang = lang;
   }, [lang]);
 

@@ -68,6 +68,7 @@ function LanguageNames() {
 export default function Home() {
   const { t, lang, setLang } = useLanguage();
   const user = useSiteAccount();
+  const isAdmin = user?.role === "ADMIN";
   const homeRef = useRef(null);
   const guidesViewportRef = useRef(null);
   useHomepageMotion(homeRef, lang);
@@ -112,12 +113,19 @@ export default function Home() {
               </h1>
               <p className="home-intro">{w("homeIntro")}</p>
               <div className="actions">
-                <StartComplaint>{w("homeStart")}</StartComplaint>
-                {user ? (
+                {isAdmin ? (
+                  <Link className="btn home-start" href="/admin">
+                    <span>{w("adminDashboard")}</span><ArrowRight size={17} aria-hidden="true" />
+                  </Link>
+                ) : (
+                  <StartComplaint>{w("homeStart")}</StartComplaint>
+                )}
+                {user && !isAdmin && (
                   <Link className="btn secondary" href="/complaints?filter=drafts">
                     <History size={16} aria-hidden="true" /><span>{w("homeResume")}</span>
                   </Link>
-                ) : (
+                )}
+                {!user && (
                   <a className="btn secondary" href="#how-it-works">
                     <ArrowDown size={16} aria-hidden="true" /><span>{w("homeHowLink")}</span>
                   </a>
@@ -176,39 +184,41 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="home-band" aria-labelledby="home-assistant-title">
-        <div className="container home-section home-assistant">
-          <div className="home-assistant-editorial">
-            <h2 id="home-assistant-title">
-              <span>{w("homeAssistantHeading")}</span>
-            </h2>
-            <p>{w("homeAssistantIntro")}</p>
-            <Link className="home-text-link" href="/assistant"><span>{w("homeFreeform")}</span><ArrowRight size={16} aria-hidden="true" /></Link>
-            <div className="home-editorial-frame">
-              <Image
-                className="home-editorial-image"
-                src="/complaint-illustration.webp"
-                width={1280}
-                height={960}
-                sizes="(max-width: 900px) 100vw, 420px"
-                alt=""
-              />
+      {!isAdmin && (
+        <section className="home-band" aria-labelledby="home-assistant-title">
+          <div className="container home-section home-assistant">
+            <div className="home-assistant-editorial">
+              <h2 id="home-assistant-title">
+                <span>{w("homeAssistantHeading")}</span>
+              </h2>
+              <p>{w("homeAssistantIntro")}</p>
+              <Link className="home-text-link" href="/assistant"><span>{w("homeFreeform")}</span><ArrowRight size={16} aria-hidden="true" /></Link>
+              <div className="home-editorial-frame">
+                <Image
+                  className="home-editorial-image"
+                  src="/complaint-illustration.webp"
+                  width={1280}
+                  height={960}
+                  sizes="(max-width: 900px) 100vw, 420px"
+                  alt=""
+                />
+              </div>
+            </div>
+            <div className="home-starters-panel">
+              <h3>{w("startWithPrompt")}</h3>
+              <div className="home-starters">
+                {starters.map(({ id, topic, Icon, title }) => (
+                  <Link key={id} data-topic={topic} href={`/assistant?starter=${id}`}>
+                    <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
+                    <span>{w(title)}</span>
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </Link>
+                ))}
+              </div>
             </div>
           </div>
-          <div className="home-starters-panel">
-            <h3>{w("startWithPrompt")}</h3>
-            <div className="home-starters">
-              {starters.map(({ id, topic, Icon, title }) => (
-                <Link key={id} data-topic={topic} href={`/assistant?starter=${id}`}>
-                  <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
-                  <span>{w(title)}</span>
-                  <ArrowRight size={16} aria-hidden="true" />
-                </Link>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <div className="container home-resources">
         <section className="home-section home-topics-stage" aria-labelledby="home-topics-title">
@@ -261,7 +271,7 @@ export default function Home() {
                 <Link
                   lang={code}
                   key={code}
-                  href={`/assistant?lang=${code}`}
+                  href={isAdmin ? `/awareness?lang=${code}` : `/assistant?lang=${code}`}
                   onClick={() => setLang(code)}
                 >
                   {name}
@@ -378,7 +388,7 @@ export default function Home() {
               <CheckCircle2 size={16} aria-hidden="true" />{w("assemblyReviewLabel")}
             </span>
             <div className="actions">
-              <StartComplaint>{w("homeStart")}</StartComplaint>
+              {!isAdmin && <StartComplaint>{w("homeStart")}</StartComplaint>}
               <OfficialLink>{w("homeOfficial")}</OfficialLink>
             </div>
           </ExampleDocument>

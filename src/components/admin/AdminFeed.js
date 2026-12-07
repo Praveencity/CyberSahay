@@ -31,7 +31,9 @@ function validatePostDraft(category, topic) {
 // Admin section for publishing and managing standalone cyber safety awareness posts.
 export default function AdminFeed() {
   const { lang, w, t } = useText();
-  const { data, setData, error: loadError, reload } = useResource(ADMIN_FEED_URL);
+  const { data, setData, error: loadError, reload } = useResource(ADMIN_FEED_URL, {
+    timeoutMs: 10_000,
+  });
 
   const [selectedCategory, setSelectedCategory] = useState("");
   const [postTopic, setPostTopic] = useState("");
@@ -39,6 +41,7 @@ export default function AdminFeed() {
   const [createError, setCreateError] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
 
+  // Keep edit fields separate so switching to an existing post preserves the new-post draft.
   const [editingPostId, setEditingPostId] = useState(null);
   const [editCategory, setEditCategory] = useState("");
   const [editTopic, setEditTopic] = useState("");
@@ -217,14 +220,7 @@ export default function AdminFeed() {
 
   return (
     <section className="stack" aria-labelledby="admin-feed-title">
-      <h2 id="admin-feed-title">
-        {t(
-          "Publish an awareness post",
-          "जागरूकता पोस्ट प्रकाशित करें",
-          "ਜਾਗਰੂਕਤਾ ਪੋਸਟ ਪ੍ਰਕਾਸ਼ਿਤ ਕਰੋ",
-          "Awareness post publish karein"
-        )}
-      </h2>
+      <h2 id="admin-feed-title" tabIndex={-1}>{w("adminPublishPost")}</h2>
 
       <p>
         {t(
@@ -326,7 +322,9 @@ export default function AdminFeed() {
 
         <Notice error={loadError} onRetry={reload} />
 
-        {!data && !loadError && <p>{w("loading")}</p>}
+        {!data && !loadError && (
+          <p role="status">{w("adminPostsLoading")}</p>
+        )}
 
         {data && posts.length === 0 && (
           <p className="portal-safety-tip">
